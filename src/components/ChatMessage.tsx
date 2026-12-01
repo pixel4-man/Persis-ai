@@ -55,21 +55,21 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         }
 
         return (
-          <div key={index} className="my-3 rounded-2xl overflow-hidden border border-white/50 bg-[#8a426f]/90 shadow-lg">
-            <div className="flex items-center justify-between px-4 py-1.5 bg-black/20 border-b border-white/30 text-xs text-white font-medium">
+          <div key={index} className="my-3 rounded-2xl overflow-x-auto border border-white/40 bg-[#3D1A4A]/90 shadow-lg max-w-full">
+            <div className="flex items-center justify-between px-4 py-1.5 bg-black/30 border-b border-white/20 text-xs text-white font-medium">
               <div className="flex items-center gap-1.5 font-mono">
                 <Terminal className="w-3.5 h-3.5 text-white" />
                 <span>{language || 'code'}</span>
               </div>
               <button
                 onClick={() => navigator.clipboard.writeText(code)}
-                className="flex items-center gap-1 hover:text-white/90 transition-colors"
+                className="flex items-center gap-1 hover:text-white/90 transition-colors shrink-0"
               >
                 <Copy className="w-3 h-3" />
                 <span>Copy code</span>
               </button>
             </div>
-            <pre className="p-4 text-xs font-mono text-white overflow-x-auto leading-relaxed">
+            <pre className="p-4 text-xs font-mono text-white overflow-x-auto leading-relaxed max-w-full">
               <code>{code}</code>
             </pre>
           </div>
@@ -78,14 +78,14 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
       const paragraphs = part.split('\n\n');
       return (
-        <div key={index} className="space-y-2">
+        <div key={index} className="space-y-2 min-w-0 overflow-hidden">
           {paragraphs.map((para, pIdx) => {
             if (para.trim().startsWith('- ') || para.trim().startsWith('* ')) {
               const items = para.split('\n').filter(Boolean);
               return (
-                <ul key={pIdx} className="list-disc pl-5 space-y-1 my-2 text-white">
+                <ul key={pIdx} className="list-disc pl-5 space-y-1 my-2 text-white overflow-hidden">
                   {items.map((item, iIdx) => (
-                    <li key={iIdx} className="leading-relaxed text-white text-readable">
+                    <li key={iIdx} className="leading-relaxed text-white text-readable overflow-wrap-anywhere break-words min-w-0">
                       {item.replace(/^[-\*]\s+/, '')}
                     </li>
                   ))}
@@ -93,7 +93,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               );
             }
             return (
-              <p key={pIdx} className="leading-relaxed whitespace-pre-wrap text-white text-readable">
+              <p key={pIdx} className="leading-relaxed whitespace-pre-wrap text-white text-readable overflow-wrap-anywhere break-words min-w-0">
                 {para}
               </p>
             );
@@ -110,7 +110,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 md:px-6 w-full ${
+      className={`flex items-start gap-3 px-4 py-3 md:px-6 w-full min-w-0 overflow-hidden ${
         isUser ? 'flex-row-reverse justify-start' : 'flex-row justify-start'
       }`}
     >
@@ -128,7 +128,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       </div>
 
       {/* Message Bubble & Content Container */}
-      <div className={`flex flex-col max-w-[85%] md:max-w-[75%] ${isUser ? 'items-end' : 'items-start'}`}>
+      <div className={`flex flex-col max-w-[85%] md:max-w-[75%] min-w-0 overflow-hidden ${isUser ? 'items-end' : 'items-start'}`}>
         <div className="flex items-center gap-2 mb-1 px-1">
           <span className="font-bold text-xs text-white drop-shadow-sm">
             {isUser ? 'You' : 'Persis AI'}
@@ -137,18 +137,19 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         </div>
 
         <div
-          className={`relative p-4 md:p-5 rounded-3xl shadow-xl backdrop-blur-md transition-all ${
+          className={`relative p-4 md:p-5 rounded-3xl shadow-xl backdrop-blur-md transition-all max-w-full min-w-0 overflow-hidden ${
             isUser
               ? 'bg-gradient-to-br from-[#C48CB3] to-[#A35D8B] border-2 border-white/60 text-white rounded-tr-sm shadow-[#C48CB3]/30'
-              : 'bg-gradient-to-br from-[#F4DCCB] via-[#E9B9A7] to-[#D8A492] border-2 border-white/60 text-white rounded-tl-sm shadow-[#E9B9A7]/30'
+              : 'bg-gradient-to-br from-[#7B3F88] via-[#5C2B6A] to-[#3D1A4A] border-2 border-white/70 text-white rounded-tl-sm shadow-[#5C2B6A]/50'
           }`}
+          style={{ overflowWrap: 'anywhere', wordBreak: 'break-word', minWidth: 0 }}
         >
           {isEditing ? (
-            <div className="space-y-3 w-full min-w-[280px]">
+            <div className="space-y-3 w-full min-w-0">
               <textarea
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
-                className="w-full bg-black/20 border border-white/50 rounded-2xl p-3 text-sm text-white placeholder-white/70 focus:outline-none resize-none font-medium"
+                className="w-full bg-black/20 border border-white/50 rounded-2xl p-3 text-sm text-white placeholder-white/70 focus:outline-none resize-none font-medium min-w-0"
                 rows={3}
               />
               <div className="flex items-center justify-end gap-2">
@@ -167,16 +168,16 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               </div>
             </div>
           ) : (
-            <div className="text-sm text-white persis-prose font-medium">
+            <div className="text-sm text-white persis-prose font-medium min-w-0 overflow-hidden">
               {renderFormattedContent(message.content)}
             </div>
           )}
 
           {/* Action buttons */}
-          <div className={`flex items-center gap-2 mt-3 pt-2 border-t border-white/30 text-white/90 ${isUser ? 'justify-end' : 'justify-start'}`}>
+          <div className={`flex items-center gap-2 mt-3 pt-2 border-t border-white/30 text-white/95 flex-wrap ${isUser ? 'justify-end' : 'justify-start'}`}>
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/10 hover:bg-black/20 text-xs font-medium transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 hover:bg-black/30 text-xs font-medium transition-colors shrink-0"
               title="Copy message"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
@@ -186,7 +187,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             {isUser && onEditAndResend && !isEditing && (
               <button
                 onClick={() => setIsEditing(true)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/10 hover:bg-black/20 text-xs font-medium transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 hover:bg-black/30 text-xs font-medium transition-colors shrink-0"
                 title="Edit and resend"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -197,7 +198,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             {!isUser && onRegenerate && isLatestAssistantMessage && (
               <button
                 onClick={onRegenerate}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/10 hover:bg-black/20 text-xs font-medium transition-colors"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 hover:bg-black/30 text-xs font-medium transition-colors shrink-0"
                 title="Regenerate response"
               >
                 <RotateCw className="w-3.5 h-3.5" />

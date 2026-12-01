@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronDown, Sparkles, Wand2, Cpu, Globe } from 'lucide-react';
 
-export type PersisModelId = 'persis-1.9' | 'persis-wings' | 'persis-fort' | 'persis-infinity';
+export type PersisModelId = 'persis-ride' | 'persis-wings' | 'persis-fort' | 'persis-infinity';
 
 export interface PersisModelConfig {
   id: PersisModelId;
@@ -12,12 +12,12 @@ export interface PersisModelConfig {
 }
 
 export const PERSIS_MODELS: Record<PersisModelId, PersisModelConfig> = {
-  'persis-1.9': {
-    id: 'persis-1.9',
-    name: 'Persis-1.9',
+  'persis-ride': {
+    id: 'persis-ride',
+    name: 'Persis Ride',
     badge: 'General & Q&A',
     icon: <Sparkles className="w-3.5 h-3.5 text-white" />,
-    systemInstruction: "You are Persis-1.9, an intelligent, helpful and friendly general-purpose AI assistant. You can explain concepts, answer questions, and help users with everyday tasks. Match the user's language and communication style (supports English, Hindi, Hinglish, etc.).",
+    systemInstruction: "You are Persis Ride, an intelligent, helpful and friendly general-purpose AI assistant. You can explain concepts, answer questions, and help users with everyday tasks. Match the user's language and communication style (supports English, Hindi, Hinglish, etc.).",
   },
   'persis-wings': {
     id: 'persis-wings',
@@ -31,7 +31,7 @@ export const PERSIS_MODELS: Record<PersisModelId, PersisModelConfig> = {
     name: 'Persis Fort',
     badge: 'Coding & Logic',
     icon: <Cpu className="w-3.5 h-3.5 text-white" />,
-    systemInstruction: "You are Persis Fort, an expert technical AI assistant. You specialize in computer programming, software debugging, architecture, logical reasoning, and precise code solutions. Give accurate, clean, and well-commented code.",
+    systemInstruction: "You are Persis Fort (Persis 9.0), an expert technical AI assistant. You specialize in computer programming, software debugging, architecture, logical reasoning, and precise code solutions. Give accurate, clean, and well-commented code.",
   },
   'persis-infinity': {
     id: 'persis-infinity',

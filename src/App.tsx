@@ -39,7 +39,7 @@ export default function App() {
   });
 
   const [selectedModelId, setSelectedModelId] = useState<PersisModelId>(() => {
-    return (localStorage.getItem(STORAGE_KEY_MODEL) as PersisModelId) || 'persis-1.9';
+    return (localStorage.getItem(STORAGE_KEY_MODEL) as PersisModelId) || 'persis-ride';
   });
 
   const [systemInstruction, setSystemInstruction] = useState<string>(() => {

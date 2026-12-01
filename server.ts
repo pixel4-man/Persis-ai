@@ -16,8 +16,6 @@ async function startServer() {
   // Credentials
   const geminiKey = process.env.GEMINI_API_KEY_PERSIS_19 || process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY_PERSIS_WINGS || process.env.GROQ_API_KEY;
-  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const cfToken = process.env.CLOUDFLARE_API_TOKEN_PERSIS_FORT;
   const ollamaBaseUrl = process.env.OLLAMA_BASE_URL || '';
   const ollamaModel = process.env.OLLAMA_MODEL || 'qwen2.5:7b';
 
@@ -31,10 +29,10 @@ async function startServer() {
   });
 
   const SYSTEM_INSTRUCTIONS = {
-    'persis-1.9': "You are Persis-1.9, an intelligent, helpful and friendly general-purpose AI assistant powered by Google Gemini. You can explain concepts, answer questions, and help users with everyday tasks. Match the user's language and communication style (supports English, Hindi, Hinglish, etc.).",
-    'persis-wings': "You are Persis Wings, a creative and imaginative AI assistant powered by Groq. You specialize in creative writing, storytelling, brainstorming, content creation, and expressive explanations. Inspire the user with creative flair and engaging prose.",
-    'persis-fort': "You are Persis Fort, an expert technical AI assistant powered by Cloudflare Workers AI. You specialize in computer programming, software debugging, architecture, logical reasoning, and precise code solutions. Give accurate, clean, and well-commented code.",
-    'persis-infinity': "You are Persis Infinity, an advanced multilingual AI assistant powered by Ollama. You assist with general conversations, coding, explanations, and creative assistance."
+    'persis-ride': "You are Persis Ride, an intelligent, helpful and friendly general-purpose AI assistant. You can explain concepts, answer questions, and help users with everyday tasks. Match the user's language and communication style (supports English, Hindi, Hinglish, etc.).",
+    'persis-wings': "You are Persis Wings, a creative and imaginative AI assistant. You specialize in creative writing, storytelling, brainstorming, content creation, and expressive explanations. Inspire the user with creative flair and engaging prose.",
+    'persis-fort': "You are Persis Fort (Persis 9.0), an expert technical AI assistant. You specialize in computer programming, software debugging, architecture, logical reasoning, and precise code solutions. Give accurate, clean, and well-commented code.",
+    'persis-infinity': "You are Persis Infinity, an advanced multilingual AI assistant. You assist with general conversations, coding, explanations, and creative assistance."
   };
 
   // --- Provider Adapters & Active Health Checks ---
@@ -67,28 +65,6 @@ async function startServer() {
           model: 'llama-3.3-70b-versatile',
           messages: [{ role: 'user', content: 'ping' }],
           max_tokens: 5,
-        }),
-      });
-      if (resp.ok) return 'Connected';
-      if (resp.status === 401 || resp.status === 403) return 'Connection failed';
-      return 'Temporarily unavailable';
-    } catch {
-      return 'Connection failed';
-    }
-  }
-
-  async function testCloudflare(): Promise<string> {
-    if (!cfAccountId || !cfToken) return 'Configuration missing';
-    try {
-      const modelName = '@cf/meta/llama-3-8b-instruct';
-      const resp = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/${modelName}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${cfToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          messages: [{ role: 'user', content: 'ping' }],
         }),
       });
       if (resp.ok) return 'Connected';
@@ -175,39 +151,6 @@ async function startServer() {
     return data.choices?.[0]?.message?.content || '';
   }
 
-  async function handleCloudflare(messages: any[], systemInstruction: string) {
-    if (!cfAccountId || !cfToken) {
-      throw new Error('Configuration missing: CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN_PERSIS_FORT is not set.');
-    }
-    const formattedMessages = [
-      { role: 'system', content: systemInstruction },
-      ...messages.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
-    ];
-
-    const modelName = '@cf/meta/llama-3-8b-instruct';
-    const resp = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/${modelName}`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${cfToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messages: formattedMessages,
-      }),
-    });
-
-    if (!resp.ok) {
-      const errData = await resp.text();
-      if (resp.status === 401 || resp.status === 403) {
-        throw new Error('Connection failed: Invalid Cloudflare credentials.');
-      }
-      throw new Error(`Cloudflare AI error (${resp.status}): ${errData}`);
-    }
-
-    const data = await resp.json() as any;
-    return data.result?.response || data.result?.text || '';
-  }
-
   async function handleOllama(messages: any[], systemInstruction: string) {
     if (!ollamaBaseUrl) {
       throw new Error('Configuration missing: OLLAMA_BASE_URL is not configured. Please start your Ollama server and set OLLAMA_BASE_URL.');
@@ -239,9 +182,9 @@ async function startServer() {
   app.get('/api/providers/status', async (req, res) => {
     const statuses: Record<string, string> = {};
 
-    statuses['persis-1.9'] = await testGemini();
+    statuses['persis-ride'] = await testGemini();
     statuses['persis-wings'] = await testGroq();
-    statuses['persis-fort'] = await testCloudflare();
+    statuses['persis-fort'] = await testGemini(); // Persis Fort reuses Persis 9.0 (Gemini) backend
     statuses['persis-infinity'] = await testOllama();
 
     res.json(statuses);
@@ -250,21 +193,20 @@ async function startServer() {
   // Chat endpoint (JSON response)
   app.post('/api/chat', async (req, res) => {
     try {
-      const { messages, modelId = 'persis-1.9', systemInstruction } = req.body;
+      const { messages, modelId = 'persis-ride', systemInstruction } = req.body;
       if (!messages || !Array.isArray(messages)) {
         return res.status(400).json({ error: 'Messages array is required' });
       }
 
-      const instruction = systemInstruction || (SYSTEM_INSTRUCTIONS as any)[modelId] || SYSTEM_INSTRUCTIONS['persis-1.9'];
+      const instruction = systemInstruction || (SYSTEM_INSTRUCTIONS as any)[modelId] || SYSTEM_INSTRUCTIONS['persis-ride'];
       let text = '';
 
       if (modelId === 'persis-wings') {
         text = await handleGroq(messages, instruction);
-      } else if (modelId === 'persis-fort') {
-        text = await handleCloudflare(messages, instruction);
       } else if (modelId === 'persis-infinity') {
         text = await handleOllama(messages, instruction);
       } else {
+        // persis-ride and persis-fort use Gemini backend
         text = await handleGemini(messages, instruction);
       }
 
@@ -277,7 +219,7 @@ async function startServer() {
 
   // Streaming chat endpoint (SSE)
   app.post('/api/chat/stream', async (req, res) => {
-    const { messages, modelId = 'persis-1.9', systemInstruction } = req.body;
+    const { messages, modelId = 'persis-ride', systemInstruction } = req.body;
 
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -290,16 +232,15 @@ async function startServer() {
         return res.end();
       }
 
-      const instruction = systemInstruction || (SYSTEM_INSTRUCTIONS as any)[modelId] || SYSTEM_INSTRUCTIONS['persis-1.9'];
+      const instruction = systemInstruction || (SYSTEM_INSTRUCTIONS as any)[modelId] || SYSTEM_INSTRUCTIONS['persis-ride'];
       let text = '';
 
       if (modelId === 'persis-wings') {
         text = await handleGroq(messages, instruction);
-      } else if (modelId === 'persis-fort') {
-        text = await handleCloudflare(messages, instruction);
       } else if (modelId === 'persis-infinity') {
         text = await handleOllama(messages, instruction);
       } else {
+        // persis-ride and persis-fort use Gemini backend
         text = await handleGemini(messages, instruction);
       }
 
