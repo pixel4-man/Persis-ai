@@ -9,18 +9,24 @@ import { SettingsModal } from './components/SettingsModal';
 import { ErrorToast } from './components/ErrorToast';
 import { ModelSelector, PersisModelId, PERSIS_MODELS } from './components/ModelSelector';
 import { AdBanner } from './components/AdBanner';
+import { AnimeMascot } from './components/AnimeMascot';
 import { ChevronDown } from 'lucide-react';
+import { auth, googleProvider, db } from './firebase';
+import { signInWithPopup, signOut, onAuthStateChanged, User } from 'firebase/auth';
+import { collection, doc, setDoc, deleteDoc, getDocs, query, orderBy } from 'firebase/firestore';
 
-const STORAGE_KEY_CONV = 'persis_ai_conversations_v6';
-const STORAGE_KEY_CURRENT = 'persis_ai_current_conv_v6';
-const STORAGE_KEY_MODEL = 'persis_ai_selected_model_v6';
-const STORAGE_KEY_INSTRUCTION = 'persis_ai_instruction_v6';
+const STORAGE_KEY_CONV = 'persis_ai_conversations_v7';
+const STORAGE_KEY_CURRENT = 'persis_ai_current_conv_v7';
+const STORAGE_KEY_MODEL = 'persis_ai_selected_model_v7';
+const STORAGE_KEY_INSTRUCTION = 'persis_ai_instruction_v7';
 
 const LOGO_PATH = '/assets/aistudio/file_00000000818882119ac313309242e2e9_7c6a0e4f.png';
 
 const DEFAULT_SYSTEM_INSTRUCTION = `You are Persis, an intelligent, helpful and friendly AI assistant. You can explain concepts, answer questions, write code, brainstorm ideas and help users solve problems. Give accurate, clear and useful answers. Match the user's language and communication style (supports English, Hindi, Hinglish, etc.).`;
 
 export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+
   const [conversations, setConversations] = useState<Conversation[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CONV);
@@ -60,13 +66,69 @@ export default function App() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const isNearBottomRef = useRef(true);
 
+  // Firebase Auth State Observer
   useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setUser(firebaseUser);
+      if (firebaseUser) {
+        // Load chats from Firestore
+        try {
+          const q = query(collection(db, `users/${firebaseUser.uid}/chats`), orderBy('updatedAt', 'desc'));
+          const snapshot = await getDocs(q);
+          const cloudChats: Conversation[] = [];
+          snapshot.forEach((docSnap) => {
+            cloudChats.push(docSnap.data() as Conversation);
+          });
+          if (cloudChats.length > 0) {
+            setConversations(cloudChats);
+          }
+        } catch (err) {
+          console.error('Failed to load chats from Firestore:', err);
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Google Sign In
+  const handleGoogleSignIn = async () => {
     try {
-      localStorage.setItem(STORAGE_KEY_CONV, JSON.stringify(conversations));
-    } catch (e) {
-      console.error('Failed to save conversations', e);
+      await signInWithPopup(auth, googleProvider);
+    } catch (err: any) {
+      console.error('Google Sign In error:', err);
+      setErrorMessage(err.message || 'Failed to sign in with Google.');
     }
-  }, [conversations]);
+  };
+
+  // Sign Out
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch (err: any) {
+      console.error('Sign Out error:', err);
+    }
+  };
+
+  // Save conversation helper (LocalStorage + Firestore if authenticated)
+  const saveConversations = async (updated: Conversation[]) => {
+    setConversations(updated);
+    try {
+      localStorage.setItem(STORAGE_KEY_CONV, JSON.stringify(updated));
+    } catch (e) {
+      console.error('Failed to save to localStorage', e);
+    }
+
+    if (auth.currentUser) {
+      try {
+        for (const conv of updated) {
+          const chatRef = doc(db, `users/${auth.currentUser.uid}/chats`, conv.id);
+          await setDoc(chatRef, conv, { merge: true });
+        }
+      } catch (err) {
+        console.error('Failed to sync chat to Firestore:', err);
+      }
+    }
+  };
 
   useEffect(() => {
     if (currentConversationId) {
@@ -120,22 +182,36 @@ export default function App() {
     setTimeout(() => scrollToBottom('auto'), 50);
   };
 
-  const handleDeleteConversation = (id: string) => {
-    setConversations((prev) => prev.filter((c) => c.id !== id));
+  const handleDeleteConversation = async (id: string) => {
+    const updated = conversations.filter((c) => c.id !== id);
+    await saveConversations(updated);
     if (currentConversationId === id) {
       setCurrentConversationId(null);
     }
+    if (auth.currentUser) {
+      try {
+        await deleteDoc(doc(db, `users/${auth.currentUser.uid}/chats`, id));
+      } catch (err) {
+        console.error('Failed to delete chat from Firestore:', err);
+      }
+    }
   };
 
-  const handleRenameConversation = (id: string, newTitle: string) => {
-    setConversations((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, title: newTitle, updatedAt: Date.now() } : c))
-    );
+  const handleRenameConversation = async (id: string, newTitle: string) => {
+    const updated = conversations.map((c) => (c.id === id ? { ...c, title: newTitle, updatedAt: Date.now() } : c));
+    await saveConversations(updated);
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     if (window.confirm('Are you sure you want to delete all conversations?')) {
-      setConversations([]);
+      if (auth.currentUser) {
+        for (const c of conversations) {
+          try {
+            await deleteDoc(doc(db, `users/${auth.currentUser.uid}/chats`, c.id));
+          } catch (e) {}
+        }
+      }
+      await saveConversations([]);
       setCurrentConversationId(null);
     }
   };
@@ -188,7 +264,7 @@ export default function App() {
       });
     }
 
-    setConversations(updatedConversations);
+    await saveConversations(updatedConversations);
     setIsLoading(true);
     setErrorMessage(null);
     isNearBottomRef.current = true;
@@ -307,10 +383,18 @@ export default function App() {
             content: accumulatedText,
             timestamp: Date.now(),
           };
-          setConversations((prev) =>
-            prev.map((c) => (c.id === activeConvId ? { ...c, messages: [...c.messages, newAssistantMsg] } : c))
-          );
+          setConversations((prev) => {
+            const updated = prev.map((c) => (c.id === activeConvId ? { ...c, messages: [...c.messages, newAssistantMsg] } : c));
+            saveConversations(updated);
+            return updated;
+          });
         }
+      } else {
+        // Save final accumulated conversation state
+        setConversations((prev) => {
+          saveConversations(prev);
+          return prev;
+        });
       }
 
       if (!accumulatedText.trim()) {
@@ -369,6 +453,9 @@ export default function App() {
         onRenameConversation={handleRenameConversation}
         onClearAll={handleClearAll}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        user={user}
+        onSignIn={handleGoogleSignIn}
+        onSignOut={handleSignOut}
       />
 
       {/* Main Chat Area */}
@@ -384,6 +471,7 @@ export default function App() {
           onScroll={handleScroll}
           className="flex-1 overflow-y-auto min-h-0 flex flex-col relative focus:outline-none"
         >
+          <AnimeMascot />
           {showWelcome ? (
             <WelcomeScreen onSelectSuggestion={handleSendMessage} />
           ) : (

@@ -52,8 +52,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           placeholder="Message Persis..."
           rows={1}
           disabled={disabled || isLoading}
-          className="flex-1 bg-transparent text-white placeholder-white font-semibold text-base md:text-sm focus:outline-none resize-none px-4 py-2.5 max-h-40 leading-relaxed overflow-y-auto"
-          style={{ fontSize: '16px', fontWeight: 650, color: '#FFFFFF' }}
+          className="flex-1 bg-transparent text-[#9B286B] placeholder-[#C078A5] font-semibold text-base focus:outline-none resize-none px-4 py-2.5 max-h-40 leading-relaxed overflow-y-auto"
+          style={{ fontSize: '16px', fontWeight: 650, color: '#9B286B', caretColor: '#9B286B' }}
         />
 
         <div className="flex items-center gap-1.5 pb-1 pr-1 shrink-0">

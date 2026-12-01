@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Conversation } from '../types';
 import { Logo } from './Logo';
-import { Plus, MessageSquare, Trash2, Edit2, Check, X, Settings, PanelLeftClose } from 'lucide-react';
+import { Plus, MessageSquare, Trash2, Edit2, Check, X, Settings, PanelLeftClose, LogOut, LogIn } from 'lucide-react';
+import { User } from 'firebase/auth';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -14,6 +15,9 @@ interface SidebarProps {
   onRenameConversation: (id: string, newTitle: string) => void;
   onClearAll: () => void;
   onOpenSettings: () => void;
+  user: User | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -27,6 +31,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRenameConversation,
   onClearAll,
   onOpenSettings,
+  user,
+  onSignIn,
+  onSignOut,
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -174,6 +181,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Sidebar Footer */}
         <div className="p-3 border-t border-white/30 space-y-2">
+          {/* User Profile / Auth */}
+          {user ? (
+            <div className="flex items-center justify-between p-2 rounded-2xl bg-white/20 border border-white/30 mb-2">
+              <div className="flex items-center gap-2.5 overflow-hidden">
+                {user.photoURL ? (
+                  <img src={user.photoURL} alt="User" className="w-8 h-8 rounded-full border border-white shrink-0 object-cover" />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-white/40 flex items-center justify-center font-bold text-xs shrink-0">
+                    {user.displayName?.[0] || 'U'}
+                  </div>
+                )}
+                <div className="flex flex-col overflow-hidden">
+                  <span className="text-xs font-bold truncate text-white">{user.displayName || 'User'}</span>
+                  <span className="text-[10px] truncate text-white/80">{user.email}</span>
+                </div>
+              </div>
+              <button
+                onClick={onSignOut}
+                className="p-2 rounded-xl text-white hover:bg-white/20 transition-colors shrink-0"
+                title="Sign Out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={onSignIn}
+              className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl bg-white text-[#C48CB3] font-bold text-xs shadow-md hover:bg-white/90 transition-all cursor-pointer mb-2"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Sign in with Google</span>
+            </button>
+          )}
+
           <div className="flex items-center justify-between">
             <button
               onClick={onOpenSettings}

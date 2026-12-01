@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Message } from '../types';
 import { Copy, Check, RotateCw, User, Terminal, Edit3 } from 'lucide-react';
 
@@ -17,17 +17,32 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   onEditAndResend,
   isLatestAssistantMessage,
 }) => {
+  const [showMenu, setShowMenu] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(message.content);
 
+  const menuRef = useRef<HTMLDivElement>(null);
+  const pressTimerRef = useRef<any>(null);
+
   const isUser = message.role === 'user';
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(message.content);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      setShowMenu(false);
     } catch (err) {
       console.error('Failed to copy text:', err);
     }
@@ -37,7 +52,25 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     if (editContent.trim() && onEditAndResend) {
       onEditAndResend(editContent.trim());
       setIsEditing(false);
+      setShowMenu(false);
     }
+  };
+
+  const handleTouchStart = () => {
+    pressTimerRef.current = setTimeout(() => {
+      setShowMenu(true);
+    }, 500); // 500ms long press
+  };
+
+  const handleTouchEnd = () => {
+    if (pressTimerRef.current) {
+      clearTimeout(pressTimerRef.current);
+    }
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setShowMenu(true);
   };
 
   const renderFormattedContent = (content: string) => {
@@ -110,7 +143,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 md:px-6 w-full min-w-0 overflow-hidden ${
+      className={`flex items-start gap-3 px-4 py-3 md:px-6 w-full min-w-0 overflow-hidden relative ${
         isUser ? 'flex-row-reverse justify-start' : 'flex-row justify-start'
       }`}
     >
@@ -137,12 +170,16 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         </div>
 
         <div
-          className={`relative p-4 md:p-5 rounded-3xl shadow-xl backdrop-blur-md transition-all max-w-full min-w-0 overflow-hidden ${
+          onContextMenu={handleContextMenu}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className={`relative p-4 md:p-5 rounded-3xl shadow-xl backdrop-blur-md transition-all max-w-full min-w-0 overflow-hidden select-none cursor-pointer ${
             isUser
               ? 'bg-gradient-to-br from-[#C48CB3] to-[#A35D8B] border-2 border-white/60 text-white rounded-tr-sm shadow-[#C48CB3]/30'
               : 'bg-gradient-to-br from-[#7B3F88] via-[#5C2B6A] to-[#3D1A4A] border-2 border-white/70 text-white rounded-tl-sm shadow-[#5C2B6A]/50'
           }`}
           style={{ overflowWrap: 'anywhere', wordBreak: 'break-word', minWidth: 0 }}
+          title="Right-click or press & hold for actions"
         >
           {isEditing ? (
             <div className="space-y-3 w-full min-w-0">
@@ -173,39 +210,54 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             </div>
           )}
 
-          {/* Action buttons */}
-          <div className={`flex items-center gap-2 mt-3 pt-2 border-t border-white/30 text-white/95 flex-wrap ${isUser ? 'justify-end' : 'justify-start'}`}>
-            <button
-              onClick={handleCopy}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 hover:bg-black/30 text-xs font-medium transition-colors shrink-0"
-              title="Copy message"
+          {copied && (
+            <div className="absolute top-2 right-2 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded-md font-bold">
+              Copied!
+            </div>
+          )}
+
+          {/* Floating Context Menu on long press / right click */}
+          {showMenu && (
+            <div
+              ref={menuRef}
+              className="absolute z-30 bottom-full mb-2 left-0 bg-[#3D1A4A] border-2 border-white/70 rounded-2xl shadow-2xl py-2 px-1 min-w-[140px] flex flex-col gap-1 backdrop-blur-xl animate-fadeIn"
+              onClick={(e) => e.stopPropagation()}
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-
-            {isUser && onEditAndResend && !isEditing && (
               <button
-                onClick={() => setIsEditing(true)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 hover:bg-black/30 text-xs font-medium transition-colors shrink-0"
-                title="Edit and resend"
+                onClick={handleCopy}
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-white hover:bg-white/25 transition-colors text-left"
               >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit</span>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy</span>
               </button>
-            )}
 
-            {!isUser && onRegenerate && isLatestAssistantMessage && (
-              <button
-                onClick={onRegenerate}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/20 hover:bg-black/30 text-xs font-medium transition-colors shrink-0"
-                title="Regenerate response"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>Regenerate</span>
-              </button>
-            )}
-          </div>
+              {isUser && onEditAndResend && (
+                <button
+                  onClick={() => {
+                    setIsEditing(true);
+                    setShowMenu(false);
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-white hover:bg-white/25 transition-colors text-left"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+              )}
+
+              {!isUser && onRegenerate && isLatestAssistantMessage && (
+                <button
+                  onClick={() => {
+                    onRegenerate();
+                    setShowMenu(false);
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-white hover:bg-white/25 transition-colors text-left"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Regenerate</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

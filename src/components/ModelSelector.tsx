@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, Sparkles, Wand2, Cpu, Globe } from 'lucide-react';
 
 export type PersisModelId = 'persis-ride' | 'persis-wings' | 'persis-fort' | 'persis-infinity';
@@ -52,15 +52,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   onSelectModel,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [statuses, setStatuses] = useState<Record<string, string>>({});
   const currentModel = PERSIS_MODELS[selectedModelId] || PERSIS_MODELS['persis-ride'];
-
-  useEffect(() => {
-    fetch('/api/providers/status')
-      .then((res) => res.json())
-      .then((data) => setStatuses(data))
-      .catch(() => {});
-  }, []);
 
   return (
     <div className="relative w-full max-w-4xl mx-auto px-4 pb-1 pt-1 flex justify-start">
@@ -88,8 +80,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                 Select Persis AI Model
               </div>
               {Object.values(PERSIS_MODELS).map((m) => {
-                const status = statuses[m.id];
-                const isReady = !status || status === 'Connected';
                 return (
                   <button
                     key={m.id}
@@ -106,11 +96,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                         {m.icon}
                         <span className="text-white font-extrabold">{m.name}</span>
                       </div>
-                      <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${
-                        isReady ? 'bg-emerald-500/80 text-white' : 'bg-amber-500/80 text-white'
-                      }`}>
-                        {isReady ? 'Ready' : 'Config needed'}
-                      </span>
                     </div>
                     <span className="text-[10px] text-white/90 pl-5 font-semibold">{m.badge}</span>
                   </button>
