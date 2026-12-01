@@ -39,7 +39,9 @@ export default function App() {
   });
 
   const [selectedModelId, setSelectedModelId] = useState<PersisModelId>(() => {
-    return (localStorage.getItem(STORAGE_KEY_MODEL) as PersisModelId) || 'persis-ride';
+    const saved = localStorage.getItem(STORAGE_KEY_MODEL) as PersisModelId;
+    if (saved && PERSIS_MODELS[saved]) return saved;
+    return 'persis-ride';
   });
 
   const [systemInstruction, setSystemInstruction] = useState<string>(() => {

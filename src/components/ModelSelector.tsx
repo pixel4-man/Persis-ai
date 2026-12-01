@@ -53,7 +53,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
-  const currentModel = PERSIS_MODELS[selectedModelId];
+  const currentModel = PERSIS_MODELS[selectedModelId] || PERSIS_MODELS['persis-ride'];
 
   useEffect(() => {
     fetch('/api/providers/status')
