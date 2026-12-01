@@ -1,0 +1,212 @@
+import React, { useState } from 'react';
+import { Message } from '../types';
+import { Copy, Check, RotateCw, User, Terminal, Edit3 } from 'lucide-react';
+
+interface ChatMessageProps {
+  message: Message;
+  onRegenerate?: () => void;
+  onEditAndResend?: (newContent: string) => void;
+  isLatestAssistantMessage?: boolean;
+}
+
+const LOGO_PATH = '/assets/aistudio/file_00000000818882119ac313309242e2e9_7c6a0e4f.png';
+
+export const ChatMessage: React.FC<ChatMessageProps> = ({
+  message,
+  onRegenerate,
+  onEditAndResend,
+  isLatestAssistantMessage,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState(message.content);
+
+  const isUser = message.role === 'user';
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy text:', err);
+    }
+  };
+
+  const handleSaveEdit = () => {
+    if (editContent.trim() && onEditAndResend) {
+      onEditAndResend(editContent.trim());
+      setIsEditing(false);
+    }
+  };
+
+  const renderFormattedContent = (content: string) => {
+    const parts = content.split(/(```[\s\S]*?```)/g);
+
+    return parts.map((part, index) => {
+      if (part.startsWith('```') && part.endsWith('```')) {
+        const lines = part.slice(3, -3).trim().split('\n');
+        let language = '';
+        let code = part.slice(3, -3).trim();
+
+        if (lines[0] && !lines[0].includes(' ') && lines[0].length < 20) {
+          language = lines[0];
+          code = lines.slice(1).join('\n');
+        }
+
+        return (
+          <div key={index} className="my-3 rounded-2xl overflow-hidden border border-white/50 bg-[#8a426f]/90 shadow-lg">
+            <div className="flex items-center justify-between px-4 py-1.5 bg-black/20 border-b border-white/30 text-xs text-white font-medium">
+              <div className="flex items-center gap-1.5 font-mono">
+                <Terminal className="w-3.5 h-3.5 text-white" />
+                <span>{language || 'code'}</span>
+              </div>
+              <button
+                onClick={() => navigator.clipboard.writeText(code)}
+                className="flex items-center gap-1 hover:text-white/90 transition-colors"
+              >
+                <Copy className="w-3 h-3" />
+                <span>Copy code</span>
+              </button>
+            </div>
+            <pre className="p-4 text-xs font-mono text-white overflow-x-auto leading-relaxed">
+              <code>{code}</code>
+            </pre>
+          </div>
+        );
+      }
+
+      const paragraphs = part.split('\n\n');
+      return (
+        <div key={index} className="space-y-2">
+          {paragraphs.map((para, pIdx) => {
+            if (para.trim().startsWith('- ') || para.trim().startsWith('* ')) {
+              const items = para.split('\n').filter(Boolean);
+              return (
+                <ul key={pIdx} className="list-disc pl-5 space-y-1 my-2 text-white">
+                  {items.map((item, iIdx) => (
+                    <li key={iIdx} className="leading-relaxed text-white text-readable">
+                      {item.replace(/^[-\*]\s+/, '')}
+                    </li>
+                  ))}
+                </ul>
+              );
+            }
+            return (
+              <p key={pIdx} className="leading-relaxed whitespace-pre-wrap text-white text-readable">
+                {para}
+              </p>
+            );
+          })}
+        </div>
+      );
+    });
+  };
+
+  const formattedTime = new Date(message.timestamp).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  return (
+    <div
+      className={`flex items-start gap-3 px-4 py-3 md:px-6 w-full ${
+        isUser ? 'flex-row-reverse justify-start' : 'flex-row justify-start'
+      }`}
+    >
+      {/* Avatar */}
+      <div className="shrink-0 pt-1">
+        {isUser ? (
+          <div className="w-10 h-10 rounded-2xl bg-[#C48CB3] border-2 border-white flex items-center justify-center shadow-md text-white">
+            <User className="w-5 h-5 text-white" />
+          </div>
+        ) : (
+          <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white shadow-md bg-gradient-to-br from-[#F4DCCB] to-[#E9B9A7]">
+            <img src={LOGO_PATH} alt="Persis AI" className="w-full h-full object-cover" />
+          </div>
+        )}
+      </div>
+
+      {/* Message Bubble & Content Container */}
+      <div className={`flex flex-col max-w-[85%] md:max-w-[75%] ${isUser ? 'items-end' : 'items-start'}`}>
+        <div className="flex items-center gap-2 mb-1 px-1">
+          <span className="font-bold text-xs text-white drop-shadow-sm">
+            {isUser ? 'You' : 'Persis AI'}
+          </span>
+          <span className="text-[10px] text-white/90 font-medium">{formattedTime}</span>
+        </div>
+
+        <div
+          className={`relative p-4 md:p-5 rounded-3xl shadow-xl backdrop-blur-md transition-all ${
+            isUser
+              ? 'bg-gradient-to-br from-[#C48CB3] to-[#A35D8B] border-2 border-white/60 text-white rounded-tr-sm shadow-[#C48CB3]/30'
+              : 'bg-gradient-to-br from-[#F4DCCB] via-[#E9B9A7] to-[#D8A492] border-2 border-white/60 text-white rounded-tl-sm shadow-[#E9B9A7]/30'
+          }`}
+        >
+          {isEditing ? (
+            <div className="space-y-3 w-full min-w-[280px]">
+              <textarea
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                className="w-full bg-black/20 border border-white/50 rounded-2xl p-3 text-sm text-white placeholder-white/70 focus:outline-none resize-none font-medium"
+                rows={3}
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  onClick={() => setIsEditing(false)}
+                  className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveEdit}
+                  className="px-4 py-1.5 rounded-xl bg-white text-[#8a426f] text-xs font-bold shadow hover:bg-white/90 transition-colors"
+                >
+                  Save & Resend
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm text-white persis-prose font-medium">
+              {renderFormattedContent(message.content)}
+            </div>
+          )}
+
+          {/* Action buttons */}
+          <div className={`flex items-center gap-2 mt-3 pt-2 border-t border-white/30 text-white/90 ${isUser ? 'justify-end' : 'justify-start'}`}>
+            <button
+              onClick={handleCopy}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/10 hover:bg-black/20 text-xs font-medium transition-colors"
+              title="Copy message"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+
+            {isUser && onEditAndResend && !isEditing && (
+              <button
+                onClick={() => setIsEditing(true)}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/10 hover:bg-black/20 text-xs font-medium transition-colors"
+                title="Edit and resend"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+            )}
+
+            {!isUser && onRegenerate && isLatestAssistantMessage && (
+              <button
+                onClick={onRegenerate}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-black/10 hover:bg-black/20 text-xs font-medium transition-colors"
+                title="Regenerate response"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Regenerate</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

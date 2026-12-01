@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --bg-pink: #E8B8C9;
+  --soft-pink: #F2D5DE;
+  --skin-beige: #F4DCCB;
+  --peach: #E9B9A7;
+  --rose: #C48CB3;
+}
+
+html, body, #root {
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+*, *:before, *:after {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  background: linear-gradient(135deg, #E8B8C9 0%, #F4DCCB 50%, #E9B9A7 100%);
+  color: #FFFFFF;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 140, 179, 0.7);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(196, 140, 179, 1);
+}
+
+.text-readable {
+  color: #FFFFFF;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  font-weight: 700;
+}
+
+h1, h2, h3, h4 {
+  font-weight: 800 !important;
+}
+
+.persis-prose pre {
+  background-color: rgba(74, 30, 60, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  color: #FFFFFF !important;
+  font-weight: 600;
+}
+
+.persis-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+  color: #FFFFFF !important;
+  background-color: rgba(0, 0, 0, 0.25);
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.3rem;
+  font-weight: 700;
+}
+
+.persis-prose p {
+  margin-bottom: 0.75rem;
+  line-height: 1.65;
+  color: #FFFFFF !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  font-weight: 600;
+}
+
+.persis-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.persis-prose ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+  color: #FFFFFF !important;
+  font-weight: 600;
+}
+
+.persis-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 0.75rem;
+  color: #FFFFFF !important;
+  font-weight: 600;
+}
+
+.persis-prose h1, .persis-prose h2, .persis-prose h3 {
+  font-weight: 800 !important;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: #FFFFFF !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}

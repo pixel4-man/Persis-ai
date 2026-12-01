@@ -1,0 +1,6 @@
+{
+  "name": "PERSIS AI",
+  "description": "An intelligent, elegant AI chatbot powered by Google Gemini API with the Persis AI brand identity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
