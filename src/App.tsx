@@ -8,6 +8,7 @@ import { ChatInput } from './components/ChatInput';
 import { SettingsModal } from './components/SettingsModal';
 import { ErrorToast } from './components/ErrorToast';
 import { ModelSelector, PersisModelId, PERSIS_MODELS } from './components/ModelSelector';
+import { AdBanner } from './components/AdBanner';
 import { ChevronDown } from 'lucide-react';
 
 const STORAGE_KEY_CONV = 'persis_ai_conversations_v6';
@@ -391,14 +392,19 @@ export default function App() {
                 const isLatestAssistant =
                   msg.role === 'assistant' &&
                   index === currentConversation.messages.length - 1;
+                const isCompletedAssistant =
+                  msg.role === 'assistant' && (!isLatestAssistant || !isLoading);
+
                 return (
-                  <ChatMessage
-                    key={msg.id}
-                    message={msg}
-                    onRegenerate={handleRegenerate}
-                    onEditAndResend={(newContent) => handleEditAndResend(newContent, msg.content)}
-                    isLatestAssistantMessage={isLatestAssistant}
-                  />
+                  <React.Fragment key={msg.id}>
+                    <ChatMessage
+                      message={msg}
+                      onRegenerate={handleRegenerate}
+                      onEditAndResend={(newContent) => handleEditAndResend(newContent, msg.content)}
+                      isLatestAssistantMessage={isLatestAssistant}
+                    />
+                    {isCompletedAssistant && <AdBanner />}
+                  </React.Fragment>
                 );
               })}
 
