@@ -38,11 +38,8 @@ export default function App() {
   });
 
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY_CURRENT) || null;
-    } catch {
-      return null;
-    }
+    // Always start on welcome screen by default on fresh visit/session
+    return null;
   });
 
   const [selectedModelId, setSelectedModelId] = useState<PersisModelId>(() => {
