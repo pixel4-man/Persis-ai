@@ -24,7 +24,9 @@ async function callGemini(messages: any[], systemInstruction: string, apiKey: st
 
   for (const model of modelsToTry) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      console.log(`[Gemini Diagnostic] Requesting model: ${model}, endpoint: generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`);
+
       const resp = await fetch(url, {
         method: 'POST',
         headers: {
@@ -39,14 +41,19 @@ async function callGemini(messages: any[], systemInstruction: string, apiKey: st
 
       if (!resp.ok) {
         const errText = await resp.text();
+        console.error(`[Gemini Diagnostic] HTTP ${resp.status} error for model ${model}:`, errText);
         lastErr = new Error(`Gemini API error (${resp.status}): ${errText}`);
         continue;
       }
 
       const data = await resp.json() as any;
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return text;
-    } catch (err) {
+      if (text) {
+        console.log(`[Gemini Diagnostic] Success with model: ${model}`);
+        return text;
+      }
+    } catch (err: any) {
+      console.error(`[Gemini Diagnostic] Exception for model ${model}:`, err?.message || err);
       lastErr = err;
     }
   }
