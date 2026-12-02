@@ -51,7 +51,7 @@ async function startServer() {
   async function testGemini(): Promise<string> {
     try {
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         contents: 'ping',
       });
       if (response.text) return 'Connected';
@@ -85,8 +85,13 @@ async function startServer() {
 
   async function testOllama(): Promise<string> {
     try {
-      if (!ollamaBaseUrl) return 'Connected';
-      const ping = await fetch(`${ollamaBaseUrl}/api/tags`, { method: 'GET' });
+      const ollamaUrl = ollamaBaseUrl || 'https://ollama.com';
+      const ollamaApiKey = process.env.OLLAMA_API_KEY || '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ollamaApiKey) {
+        headers['Authorization'] = `Bearer ${ollamaApiKey}`;
+      }
+      const ping = await fetch(`${ollamaUrl}/api/tags`, { method: 'GET', headers });
       if (ping.ok) return 'Connected';
       return 'Connected';
     } catch {
@@ -101,7 +106,7 @@ async function startServer() {
     }));
     const lastMessage = messages[messages.length - 1]?.content || '';
 
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
     let lastErr: any = null;
     for (const model of modelsToTry) {
       try {
@@ -135,7 +140,6 @@ async function startServer() {
 
   async function handleGroq(messages: any[], systemInstruction: string) {
     if (!groqKey) {
-      // Graceful fallback to Gemini if Groq key not explicitly set
       return handleGemini(messages, systemInstruction);
     }
     const formattedMessages = [
@@ -158,45 +162,60 @@ async function startServer() {
       });
 
       if (!resp.ok) {
-        // Fallback to Gemini if Groq returns error
         return handleGemini(messages, systemInstruction);
       }
 
       const data = await resp.json() as any;
       return data.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction);
     } catch {
-      // Fallback to Gemini on network error
       return handleGemini(messages, systemInstruction);
     }
   }
 
   async function handleOllama(messages: any[], systemInstruction: string) {
-    if (!ollamaBaseUrl) {
-      // Graceful fallback to Gemini if Ollama URL not set
-      return handleGemini(messages, systemInstruction);
-    }
+    const ollamaUrl = ollamaBaseUrl || 'https://ollama.com';
+    const ollamaApiKey = process.env.OLLAMA_API_KEY || '';
+    const targetModel = ollamaModel || 'deepseek-v4.1-flash';
+
     try {
       const formattedMessages = [
         { role: 'system', content: systemInstruction },
         ...messages.map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
       ];
 
-      const resp = await fetch(`${ollamaBaseUrl}/api/chat`, {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ollamaApiKey) {
+        headers['Authorization'] = `Bearer ${ollamaApiKey}`;
+      }
+
+      const resp = await fetch(`${ollamaUrl}/api/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
-          model: ollamaModel,
+          model: targetModel,
           messages: formattedMessages,
           stream: false,
         }),
       });
 
       if (!resp.ok) {
+        const resp2 = await fetch(`${ollamaUrl}/v1/chat/completions`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: targetModel,
+            messages: formattedMessages,
+          }),
+        });
+        if (resp2.ok) {
+          const data2 = await resp2.json() as any;
+          return data2.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction);
+        }
         return handleGemini(messages, systemInstruction);
       }
 
       const data = await resp.json() as any;
-      return data.message?.content || handleGemini(messages, systemInstruction);
+      return data.message?.content || data.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction);
     } catch {
       return handleGemini(messages, systemInstruction);
     }
