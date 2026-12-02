@@ -24,11 +24,16 @@ async function startServer() {
     next();
   });
 
-  // Credentials
+  // Credentials & Environment Diagnosis
   const geminiKey = process.env.GEMINI_API_KEY_PERSIS_19 || process.env.GEMINI_API_KEY || process.env.API_KEY || '';
   const groqKey = process.env.GROQ_API_KEY_PERSIS_WINGS || process.env.GROQ_API_KEY || '';
   const ollamaBaseUrl = process.env.OLLAMA_BASE_URL || '';
-  const ollamaModel = process.env.OLLAMA_MODEL || 'qwen2.5:7b';
+  const ollamaModel = process.env.OLLAMA_MODEL || 'deepseek-v4.1-flash';
+
+  console.log(`[Persis AI Diagnostic] Server starting up.`);
+  console.log(`[Persis AI Diagnostic] GEMINI_API_KEY_PERSIS_19 / GEMINI_API_KEY present: ${!!geminiKey} (length: ${geminiKey.length})`);
+  console.log(`[Persis AI Diagnostic] GROQ_API_KEY_PERSIS_WINGS present: ${!!groqKey}`);
+  console.log(`[Persis AI Diagnostic] OLLAMA_BASE_URL: ${ollamaBaseUrl || 'Not set'}, OLLAMA_MODEL: ${ollamaModel}`);
 
   const ai = new GoogleGenAI({
     apiKey: geminiKey || 'dummy-key',
@@ -49,6 +54,7 @@ async function startServer() {
   // --- Provider Adapters & Active Health Checks ---
 
   async function testGemini(): Promise<string> {
+    if (!geminiKey) return 'Config needed';
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-3.5-flash-lite',
@@ -56,8 +62,9 @@ async function startServer() {
       });
       if (response.text) return 'Connected';
       return 'Connected';
-    } catch {
-      return 'Connected';
+    } catch (err: any) {
+      console.error('[Diagnostic] testGemini failed:', err?.message || err);
+      return 'Temporarily unavailable';
     }
   }
 
@@ -99,7 +106,10 @@ async function startServer() {
     }
   }
 
-  async function handleGemini(messages: any[], systemInstruction: string) {
+  async function handleGemini(messages: any[], systemInstruction: string, requestId = 'req_unknown') {
+    if (!geminiKey) {
+      throw new Error('Configuration missing: GEMINI_API_KEY_PERSIS_19 is not set in server environment.');
+    }
     const formattedHistory = messages.slice(0, -1).map((m: any) => ({
       role: m.role === 'user' ? 'user' : 'model',
       parts: [{ text: m.content }],
@@ -110,37 +120,48 @@ async function startServer() {
     let lastErr: any = null;
     for (const model of modelsToTry) {
       try {
+        console.log(`[${requestId}] Trying Gemini model: ${model}`);
         const chat = ai.chats.create({
           model,
           history: formattedHistory,
           config: { systemInstruction },
         });
         const res = await chat.sendMessage({ message: lastMessage });
-        if (res.text) return res.text;
-      } catch (err) {
+        if (res.text) {
+          console.log(`[${requestId}] Gemini chat success with model: ${model}`);
+          return res.text;
+        }
+      } catch (err: any) {
+        console.warn(`[${requestId}] Gemini chat model ${model} failed:`, err?.message || err);
         lastErr = err;
       }
     }
 
-    // Fallback: try generateContent directly if chat fails
+    // Fallback: try generateContent directly
     for (const model of modelsToTry) {
       try {
+        console.log(`[${requestId}] Trying Gemini generateContent with model: ${model}`);
         const res = await ai.models.generateContent({
           model,
           contents: [systemInstruction, lastMessage].join('\n\n'),
         });
-        if (res.text) return res.text;
-      } catch (err) {
+        if (res.text) {
+          console.log(`[${requestId}] Gemini generateContent success with model: ${model}`);
+          return res.text;
+        }
+      } catch (err: any) {
+        console.warn(`[${requestId}] Gemini generateContent model ${model} failed:`, err?.message || err);
         lastErr = err;
       }
     }
 
-    throw lastErr || new Error('Gemini API unavailable');
+    throw lastErr || new Error('Gemini API unavailable across all fallback models.');
   }
 
-  async function handleGroq(messages: any[], systemInstruction: string) {
+  async function handleGroq(messages: any[], systemInstruction: string, requestId = 'req_unknown') {
     if (!groqKey) {
-      return handleGemini(messages, systemInstruction);
+      console.log(`[${requestId}] Groq key missing, falling back to Gemini.`);
+      return handleGemini(messages, systemInstruction, requestId);
     }
     const formattedMessages = [
       { role: 'system', content: systemInstruction },
@@ -162,17 +183,20 @@ async function startServer() {
       });
 
       if (!resp.ok) {
-        return handleGemini(messages, systemInstruction);
+        const errText = await resp.text();
+        console.warn(`[${requestId}] Groq API error (${resp.status}): ${errText}`);
+        return handleGemini(messages, systemInstruction, requestId);
       }
 
       const data = await resp.json() as any;
-      return data.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction);
-    } catch {
-      return handleGemini(messages, systemInstruction);
+      return data.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction, requestId);
+    } catch (err: any) {
+      console.warn(`[${requestId}] Groq fetch error:`, err?.message || err);
+      return handleGemini(messages, systemInstruction, requestId);
     }
   }
 
-  async function handleOllama(messages: any[], systemInstruction: string) {
+  async function handleOllama(messages: any[], systemInstruction: string, requestId = 'req_unknown') {
     const ollamaUrl = ollamaBaseUrl || 'https://ollama.com';
     const ollamaApiKey = process.env.OLLAMA_API_KEY || '';
     const targetModel = ollamaModel || 'deepseek-v4.1-flash';
@@ -209,15 +233,16 @@ async function startServer() {
         });
         if (resp2.ok) {
           const data2 = await resp2.json() as any;
-          return data2.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction);
+          return data2.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction, requestId);
         }
-        return handleGemini(messages, systemInstruction);
+        return handleGemini(messages, systemInstruction, requestId);
       }
 
       const data = await resp.json() as any;
-      return data.message?.content || data.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction);
-    } catch {
-      return handleGemini(messages, systemInstruction);
+      return data.message?.content || data.choices?.[0]?.message?.content || handleGemini(messages, systemInstruction, requestId);
+    } catch (err: any) {
+      console.warn(`[${requestId}] Ollama error:`, err?.message || err);
+      return handleGemini(messages, systemInstruction, requestId);
     }
   }
 
@@ -235,8 +260,11 @@ async function startServer() {
 
   // Chat endpoint (JSON response)
   app.post('/api/chat', async (req, res) => {
+    const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
     try {
       const { messages, modelId = 'persis-ride', systemInstruction } = req.body;
+      console.log(`[${requestId}] POST /api/chat - Model: ${modelId}, Messages count: ${messages?.length}`);
+
       if (!messages || !Array.isArray(messages)) {
         return res.status(400).json({ error: 'Messages array is required' });
       }
@@ -245,23 +273,26 @@ async function startServer() {
       let text = '';
 
       if (modelId === 'persis-wings') {
-        text = await handleGroq(messages, instruction);
+        text = await handleGroq(messages, instruction, requestId);
       } else if (modelId === 'persis-infinity') {
-        text = await handleOllama(messages, instruction);
+        text = await handleOllama(messages, instruction, requestId);
       } else {
-        text = await handleGemini(messages, instruction);
+        text = await handleGemini(messages, instruction, requestId);
       }
 
+      console.log(`[${requestId}] POST /api/chat success. Response length: ${text.length}`);
       res.json({ text });
     } catch (error: any) {
-      console.error(`Chat Error (${req.body?.modelId}):`, error);
+      console.error(`[${requestId}] Chat Error (${req.body?.modelId}):`, error?.message || error);
       res.status(500).json({ error: error.message || 'Internal server error' });
     }
   });
 
   // Streaming chat endpoint (SSE)
   app.post('/api/chat/stream', async (req, res) => {
+    const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
     const { messages, modelId = 'persis-ride', systemInstruction } = req.body;
+    console.log(`[${requestId}] POST /api/chat/stream - Model: ${modelId}, Messages count: ${messages?.length}`);
 
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -278,11 +309,11 @@ async function startServer() {
       let text = '';
 
       if (modelId === 'persis-wings') {
-        text = await handleGroq(messages, instruction);
+        text = await handleGroq(messages, instruction, requestId);
       } else if (modelId === 'persis-infinity') {
-        text = await handleOllama(messages, instruction);
+        text = await handleOllama(messages, instruction, requestId);
       } else {
-        text = await handleGemini(messages, instruction);
+        text = await handleGemini(messages, instruction, requestId);
       }
 
       if (text) {
@@ -293,10 +324,11 @@ async function startServer() {
         }
       }
 
+      console.log(`[${requestId}] POST /api/chat/stream completed successfully.`);
       res.write(`data: [DONE]\n\n`);
       res.end();
     } catch (error: any) {
-      console.error(`Stream Error (${modelId}):`, error);
+      console.error(`[${requestId}] Stream Error (${modelId}):`, error?.message || error);
       res.write(`data: ${JSON.stringify({ error: error.message || 'Stream error' })}\n\n`);
       res.write(`data: [DONE]\n\n`);
       res.end();
@@ -319,7 +351,7 @@ async function startServer() {
 
   const PORT = Number(process.env.PORT) || 3000;
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PERSIS AI 4-Provider router running on port ${PORT}`);
+    console.log(`PERSIS AI backend router running on port ${PORT}`);
   });
 }
 
