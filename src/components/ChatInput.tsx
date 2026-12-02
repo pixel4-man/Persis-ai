@@ -20,7 +20,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 140)}px`;
     }
   }, [input]);
 
@@ -35,7 +35,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 pb-4 pt-1 shrink-0 bg-transparent box-border">
+    <div className="w-full max-w-4xl mx-auto px-4 pb-2 pt-1 shrink-0 bg-transparent box-border">
       <form
         onSubmit={handleSubmit}
         className="relative flex items-end gap-3 p-3 rounded-full bg-gradient-to-r from-[#F2D5DE] via-[#F4DCCB] to-[#E9B9A7] border-2 border-white shadow-2xl backdrop-blur-md focus-within:ring-4 focus-within:ring-white/60 transition-all box-border"
@@ -52,11 +52,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           placeholder="Message Persis..."
           rows={1}
           disabled={disabled || isLoading}
-          className="flex-1 bg-transparent text-[#9B286B] placeholder-[#C078A5] font-semibold text-base focus:outline-none resize-none px-4 py-2.5 max-h-40 leading-relaxed overflow-y-auto"
+          className="flex-1 bg-transparent text-[#9B286B] placeholder-[#C078A5] font-semibold text-base focus:outline-none resize-none px-4 py-2 max-h-36 leading-normal overflow-y-auto"
           style={{ fontSize: '16px', fontWeight: 650, color: '#9B286B', caretColor: '#9B286B' }}
         />
 
-        <div className="flex items-center gap-1.5 pb-1 pr-1 shrink-0">
+        <div className="flex items-center gap-1.5 pb-0.5 pr-1 shrink-0">
           {isLoading ? (
             <button
               type="button"

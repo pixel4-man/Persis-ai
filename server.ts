@@ -13,6 +13,17 @@ async function startServer() {
   const app = express();
   app.use(express.json());
 
+  // CORS Middleware for Chrome and production deployments
+  app.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(200);
+    }
+    next();
+  });
+
   // Credentials
   const geminiKey = process.env.GEMINI_API_KEY_PERSIS_19 || process.env.GEMINI_API_KEY || process.env.API_KEY || '';
   const groqKey = process.env.GROQ_API_KEY_PERSIS_WINGS || process.env.GROQ_API_KEY || '';

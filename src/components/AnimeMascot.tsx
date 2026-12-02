@@ -29,8 +29,8 @@ export const AnimeMascot: React.FC<AnimeMascotProps> = ({ variant = 'welcome' })
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
-        // If pixel is white or near-white (e.g. > 225), make transparent
-        if (r > 225 && g > 225 && b > 225) {
+        // If pixel is white or near-white (e.g. > 220), make transparent
+        if (r > 220 && g > 220 && b > 220) {
           data[i + 3] = 0; // alpha = 0
         }
       }
@@ -41,16 +41,16 @@ export const AnimeMascot: React.FC<AnimeMascotProps> = ({ variant = 'welcome' })
   }, []);
 
   const sizeClasses = variant === 'welcome'
-    ? 'w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48'
-    : 'w-20 h-20 sm:w-24 sm:h-24';
+    ? 'w-32 h-32 sm:w-40 sm:h-40 md:w-44 md:h-44'
+    : 'w-16 h-16 sm:w-20 sm:h-20';
 
   return (
-    <div className={`flex flex-col items-center justify-center pointer-events-none select-none ${variant === 'chat' ? 'mx-auto my-2' : 'mb-3'}`}>
+    <div className={`flex flex-col items-center justify-center pointer-events-none select-none ${variant === 'chat' ? 'mx-auto my-1' : 'mb-2'}`}>
       <div className={`relative ${sizeClasses} flex items-center justify-center animate-float bg-transparent`}>
         <img
           src={transparentSrc}
-          alt="Persis Mascot"
-          className="w-full h-full object-contain bg-transparent drop-shadow-md"
+          alt="Tobi Mascot"
+          className="w-full h-full object-contain bg-transparent drop-shadow-sm"
         />
       </div>
     </div>
