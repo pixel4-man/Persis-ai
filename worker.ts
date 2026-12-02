@@ -14,6 +14,10 @@ const SYSTEM_INSTRUCTIONS: Record<string, string> = {
 };
 
 async function callGemini(messages: any[], systemInstruction: string, apiKey: string): Promise<string> {
+  if (!apiKey || typeof apiKey !== 'string' || apiKey.trim() === '') {
+    throw new Error('Configuration error: GEMINI_API_KEY_PERSIS_19 is missing, undefined, or empty in Worker environment bindings.');
+  }
+
   const contents = messages.map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }]
@@ -24,14 +28,14 @@ async function callGemini(messages: any[], systemInstruction: string, apiKey: st
 
   for (const model of modelsToTry) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-      console.log(`[Gemini Diagnostic] Requesting model: ${model}, endpoint: generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      console.log(`[Gemini Diagnostic] Requesting model: ${model}, endpoint: ${url}`);
 
       const resp = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+          'x-goog-api-key': apiKey.trim(),
         },
         body: JSON.stringify({
           contents,
@@ -40,9 +44,15 @@ async function callGemini(messages: any[], systemInstruction: string, apiKey: st
       });
 
       if (!resp.ok) {
-        const errText = await resp.text();
-        console.error(`[Gemini Diagnostic] HTTP ${resp.status} error for model ${model}:`, errText);
-        lastErr = new Error(`Gemini API error (${resp.status}): ${errText}`);
+        const errorData = await resp.json().catch(() => ({}));
+        const errCode = resp.status;
+        const errMessage = errorData.error?.message || JSON.stringify(errorData);
+        const errReason = errorData.error?.details?.[0]?.reason || 'unknown';
+        const service = errorData.error?.metadata?.service || 'generativelanguage.googleapis.com';
+        const methodName = errorData.error?.metadata?.methodName || 'GenerateContent';
+
+        console.error(`[Gemini Diagnostic] HTTP ${errCode} for model ${model}. Reason: ${errReason}, Message: ${errMessage}`);
+        lastErr = new Error(`Gemini API error (${errCode}) [reason: ${errReason}, service: ${service}]: ${errMessage}`);
         continue;
       }
 
@@ -142,6 +152,44 @@ export default {
 
     if (path === '/api/health') {
       return Response.json({ status: 'healthy', timestamp: Date.now() }, { headers: corsHeaders });
+    }
+
+    // Protected Diagnostic Endpoint for Gemini Runtime Verification
+    if (path === '/api/debug/gemini') {
+      const hasKey = !!env.GEMINI_API_KEY_PERSIS_19;
+      const keyLen = env.GEMINI_API_KEY_PERSIS_19 ? env.GEMINI_API_KEY_PERSIS_19.trim().length : 0;
+      let testResult: any = null;
+
+      try {
+        const testUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+        const resp = await fetch(testUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': env.GEMINI_API_KEY_PERSIS_19 ? env.GEMINI_API_KEY_PERSIS_19.trim() : '',
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'ping' }] }]
+          })
+        });
+        const data = await resp.json() as any;
+        testResult = {
+          httpStatus: resp.status,
+          ok: resp.ok,
+          error: data.error || null,
+          reason: data.error?.details?.[0]?.reason || null,
+          service: data.error?.metadata?.service || null,
+          methodName: data.error?.metadata?.methodName || null,
+        };
+      } catch (err: any) {
+        testResult = { exception: err?.message || String(err) };
+      }
+
+      return Response.json({
+        secretPresent: hasKey,
+        secretLength: keyLen,
+        testResult
+      }, { headers: corsHeaders });
     }
 
     if (path === '/api/chat' && request.method === 'POST') {
