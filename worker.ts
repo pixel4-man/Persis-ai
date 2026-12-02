@@ -23,7 +23,7 @@ async function callGemini(messages: any[], systemInstruction: string, apiKey: st
     parts: [{ text: m.content }]
   }));
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash-lite'];
+  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
   let lastErr: any = null;
 
   for (const model of modelsToTry) {
@@ -161,7 +161,7 @@ export default {
       let testResult: any = null;
 
       try {
-        const testUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+        const testUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
         const resp = await fetch(testUrl, {
           method: 'POST',
           headers: {
