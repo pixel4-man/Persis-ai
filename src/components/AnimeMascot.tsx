@@ -2,7 +2,11 @@ import React, { useState, useEffect } from 'react';
 
 const ORIGINAL_MASCOT = '/assets/aistudio/6c47ccbf6b4e351af6bed4882e158dbb_4ddebc2e.jpg';
 
-export const AnimeMascot: React.FC = () => {
+interface AnimeMascotProps {
+  variant?: 'welcome' | 'chat';
+}
+
+export const AnimeMascot: React.FC<AnimeMascotProps> = ({ variant = 'welcome' }) => {
   const [transparentSrc, setTransparentSrc] = useState<string>(ORIGINAL_MASCOT);
 
   useEffect(() => {
@@ -25,8 +29,8 @@ export const AnimeMascot: React.FC = () => {
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
-        // If pixel is white or near-white (e.g. > 235), make transparent
-        if (r > 235 && g > 235 && b > 235) {
+        // If pixel is white or near-white (e.g. > 225), make transparent
+        if (r > 225 && g > 225 && b > 225) {
           data[i + 3] = 0; // alpha = 0
         }
       }
@@ -36,16 +40,18 @@ export const AnimeMascot: React.FC = () => {
     };
   }, []);
 
+  const sizeClasses = variant === 'welcome'
+    ? 'w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48'
+    : 'w-20 h-20 sm:w-24 sm:h-24';
+
   return (
-    <div className="absolute top-3 right-4 z-20 pointer-events-none flex flex-col items-center animate-float">
-      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full p-1 bg-gradient-to-r from-[#C48CB3] via-[#7B3F88] to-[#E9B9A7] shadow-xl shadow-[#7B3F88]/50 backdrop-blur-md">
-        <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-transparent">
-          <img
-            src={transparentSrc}
-            alt="Persis Mascot"
-            className="w-full h-full object-contain scale-110 drop-shadow-[0_4px_10px_rgba(123,63,136,0.6)]"
-          />
-        </div>
+    <div className={`flex flex-col items-center justify-center pointer-events-none select-none ${variant === 'chat' ? 'mx-auto my-2' : 'mb-3'}`}>
+      <div className={`relative ${sizeClasses} flex items-center justify-center animate-float bg-transparent`}>
+        <img
+          src={transparentSrc}
+          alt="Persis Mascot"
+          className="w-full h-full object-contain bg-transparent drop-shadow-md"
+        />
       </div>
     </div>
   );

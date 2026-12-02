@@ -1,5 +1,5 @@
 import React from 'react';
-import { Logo } from './Logo';
+import { AnimeMascot } from './AnimeMascot';
 import { Code2, Sparkles, FileText, Lightbulb } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -32,9 +32,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onSelectSuggestion
 
   return (
     <div className="flex flex-col items-center justify-center flex-1 w-full max-w-full px-4 py-6 text-center my-auto box-border overflow-hidden">
-      <div className="mb-4 animate-pulse">
-        <Logo size="lg" showWordmark={false} />
-      </div>
+      <AnimeMascot variant="welcome" />
 
       <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-8 drop-shadow-lg leading-tight px-2">
         How can I help you today?

@@ -471,11 +471,11 @@ export default function App() {
           onScroll={handleScroll}
           className="flex-1 overflow-y-auto min-h-0 flex flex-col relative focus:outline-none"
         >
-          <AnimeMascot />
           {showWelcome ? (
             <WelcomeScreen onSelectSuggestion={handleSendMessage} />
           ) : (
             <div className="flex-1 max-w-4xl w-full mx-auto py-6 space-y-4 px-2 pb-36">
+              <AnimeMascot variant="chat" />
               {currentConversation.messages.map((msg, index) => {
                 const isLatestAssistant =
                   msg.role === 'assistant' &&
