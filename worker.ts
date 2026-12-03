@@ -4,6 +4,7 @@ export interface Env {
   OLLAMA_BASE_URL?: string;
   OLLAMA_MODEL?: string;
   OLLAMA_API_KEY?: string;
+  AI?: any;
 }
 
 const SYSTEM_INSTRUCTIONS: Record<string, string> = {
@@ -29,8 +30,6 @@ async function callGemini(messages: any[], systemInstruction: string, apiKey: st
   for (const model of modelsToTry) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      console.log(`[Gemini Diagnostic] Requesting model: ${model}, endpoint: ${url}`);
-
       const resp = await fetch(url, {
         method: 'POST',
         headers: {
@@ -49,21 +48,15 @@ async function callGemini(messages: any[], systemInstruction: string, apiKey: st
         const errMessage = errorData.error?.message || JSON.stringify(errorData);
         const errReason = errorData.error?.details?.[0]?.reason || 'unknown';
         const service = errorData.error?.metadata?.service || 'generativelanguage.googleapis.com';
-        const methodName = errorData.error?.metadata?.methodName || 'GenerateContent';
 
-        console.error(`[Gemini Diagnostic] HTTP ${errCode} for model ${model}. Reason: ${errReason}, Message: ${errMessage}`);
         lastErr = new Error(`Gemini API error (${errCode}) [reason: ${errReason}, service: ${service}]: ${errMessage}`);
         continue;
       }
 
       const data = await resp.json() as any;
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        console.log(`[Gemini Diagnostic] Success with model: ${model}`);
-        return text;
-      }
+      if (text) return text;
     } catch (err: any) {
-      console.error(`[Gemini Diagnostic] Exception for model ${model}:`, err?.message || err);
       lastErr = err;
     }
   }
@@ -154,12 +147,71 @@ export default {
       return Response.json({ status: 'healthy', timestamp: Date.now() }, { headers: corsHeaders });
     }
 
-    // Protected Diagnostic Endpoint for Gemini Runtime Verification
+    // AI Image Generation Endpoint using Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell)
+    if (path === '/api/image/generate' && request.method === 'POST') {
+      const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
+      try {
+        if (!env.AI) {
+          return Response.json({ error: 'Cloudflare Workers AI binding (env.AI) is not configured in wrangler.toml.' }, { status: 500, headers: corsHeaders });
+        }
+
+        const body = await request.json() as any;
+        const { prompt, width = 1024, height = 1024 } = body;
+
+        if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+          return Response.json({ error: 'Prompt is required' }, { status: 400, headers: corsHeaders });
+        }
+
+        if (prompt.length > 1000) {
+          return Response.json({ error: 'Prompt exceeds maximum length of 1000 characters' }, { status: 400, headers: corsHeaders });
+        }
+
+        const validDimensions = [512, 768, 1024];
+        const w = validDimensions.includes(Number(width)) ? Number(width) : 1024;
+        const h = validDimensions.includes(Number(height)) ? Number(height) : 1024;
+
+        const aiResponse = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
+          prompt: prompt.trim(),
+          width: w,
+          height: h,
+        });
+
+        let base64Image = '';
+        if (aiResponse instanceof ArrayBuffer || aiResponse instanceof Uint8Array) {
+          const bytes = aiResponse instanceof Uint8Array ? aiResponse : new Uint8Array(aiResponse);
+          let binary = '';
+          const len = bytes.byteLength;
+          for (let i = 0; i < len; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          base64Image = btoa(binary);
+        } else if (aiResponse && typeof aiResponse === 'object' && (aiResponse as any).image) {
+          base64Image = (aiResponse as any).image;
+        } else if (aiResponse instanceof Response) {
+          const buf = await aiResponse.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = '';
+          const len = bytes.byteLength;
+          for (let i = 0; i < len; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          base64Image = btoa(binary);
+        } else {
+          const jsonStr = JSON.stringify(aiResponse);
+          base64Image = btoa(jsonStr);
+        }
+
+        const imageUrl = `data:image/jpeg;base64,${base64Image}`;
+        return Response.json({ image: imageUrl, prompt: prompt.trim() }, { headers: corsHeaders });
+      } catch (err: any) {
+        console.error(`[${requestId}] Image generation error:`, err?.message || err);
+        return Response.json({ error: err?.message || 'Failed to generate image' }, { status: 500, headers: corsHeaders });
+      }
+    }
+
     if (path === '/api/debug/gemini') {
       const hasKey = !!env.GEMINI_API_KEY_PERSIS_19;
-      const keyLen = env.GEMINI_API_KEY_PERSIS_19 ? env.GEMINI_API_KEY_PERSIS_19.trim().length : 0;
       let testResult: any = null;
-
       try {
         const testUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
         const resp = await fetch(testUrl, {
@@ -173,23 +225,11 @@ export default {
           })
         });
         const data = await resp.json() as any;
-        testResult = {
-          httpStatus: resp.status,
-          ok: resp.ok,
-          error: data.error || null,
-          reason: data.error?.details?.[0]?.reason || null,
-          service: data.error?.metadata?.service || null,
-          methodName: data.error?.metadata?.methodName || null,
-        };
+        testResult = { httpStatus: resp.status, ok: resp.ok, error: data.error || null };
       } catch (err: any) {
         testResult = { exception: err?.message || String(err) };
       }
-
-      return Response.json({
-        secretPresent: hasKey,
-        secretLength: keyLen,
-        testResult
-      }, { headers: corsHeaders });
+      return Response.json({ secretPresent: hasKey, testResult }, { headers: corsHeaders });
     }
 
     if (path === '/api/chat' && request.method === 'POST') {

@@ -221,8 +221,24 @@ export default function App() {
     setIsLoading(false);
   };
 
-  const handleSendMessage = async (text: string, overrideMessages?: Message[]) => {
+  const handleSendMessage = async (text: string, modeOrMessages?: 'chat' | 'image' | Message[], dimensionsOrOverride?: { width: number; height: number } | Message[], overrideMessagesArg?: Message[]) => {
     if (!text.trim() || isLoading) return;
+
+    let mode: 'chat' | 'image' = 'chat';
+    let dimensions: { width: number; height: number } | undefined = undefined;
+    let overrideMessages: Message[] | undefined = undefined;
+
+    if (Array.isArray(modeOrMessages)) {
+      overrideMessages = modeOrMessages;
+    } else if (typeof modeOrMessages === 'string') {
+      mode = modeOrMessages;
+      if (Array.isArray(dimensionsOrOverride)) {
+        overrideMessages = dimensionsOrOverride;
+      } else if (dimensionsOrOverride && typeof dimensionsOrOverride === 'object') {
+        dimensions = dimensionsOrOverride as any;
+        overrideMessages = overrideMessagesArg;
+      }
+    }
 
     let activeConvId = currentConversationId;
     let updatedConversations = [...conversations];
@@ -230,7 +246,7 @@ export default function App() {
     const userMessage: Message = {
       id: 'msg_' + Date.now() + '_user',
       role: 'user',
-      content: text.trim(),
+      content: mode === 'image' ? `Generate image: ${text.trim()}` : text.trim(),
       timestamp: Date.now(),
     };
 
@@ -266,6 +282,63 @@ export default function App() {
     setErrorMessage(null);
     isNearBottomRef.current = true;
     scrollToBottom('smooth');
+
+    abortControllerRef.current = new AbortController();
+
+    if (mode === 'image') {
+      try {
+        const imgRes = await fetch('/api/image/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: text.trim(),
+            width: dimensions?.width || 1024,
+            height: dimensions?.height || 1024,
+          }),
+          signal: abortControllerRef.current.signal,
+        });
+
+        if (!imgRes.ok) {
+          const errData = await imgRes.json().catch(() => ({}));
+          throw new Error(errData.error || `Image generation failed: ${imgRes.statusText}`);
+        }
+
+        const imgData = await imgRes.json() as any;
+        const assistantMsgId = 'msg_' + Date.now() + '_assistant';
+        const assistantMessage: Message = {
+          id: assistantMsgId,
+          role: 'assistant',
+          content: `Here is your generated image for: "${text.trim()}"`,
+          timestamp: Date.now(),
+          imageUrl: imgData.image,
+          imagePrompt: text.trim(),
+        };
+
+        setConversations((prev) => {
+          const updated = prev.map((c) => {
+            if (c.id === activeConvId) {
+              return {
+                ...c,
+                messages: [...c.messages, assistantMessage],
+                updatedAt: Date.now(),
+              };
+            }
+            return c;
+          });
+          saveConversations(updated);
+          return updated;
+        });
+      } catch (err: any) {
+        if (err.name !== 'AbortError') {
+          console.error('Image generation error:', err);
+          setErrorMessage(err.message || 'Failed to generate image.');
+        }
+      } finally {
+        setIsLoading(false);
+        abortControllerRef.current = null;
+      }
+      return;
+    }
 
     const targetConv = updatedConversations.find((c) => c.id === activeConvId) || {
       messages: [userMessage],

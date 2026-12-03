@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Message } from '../types';
-import { Copy, Check, RotateCw, User, Terminal, Edit3 } from 'lucide-react';
+import { Copy, Check, RotateCw, User, Terminal, Edit3, Download } from 'lucide-react';
 
 interface ChatMessageProps {
   message: Message;
@@ -39,7 +39,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(message.content);
+      await navigator.clipboard.writeText(message.imageUrl ? (message.imagePrompt || message.content) : message.content);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       setShowMenu(false);
@@ -59,7 +59,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const handleTouchStart = () => {
     pressTimerRef.current = setTimeout(() => {
       setShowMenu(true);
-    }, 500); // 500ms long press
+    }, 500);
   };
 
   const handleTouchEnd = () => {
@@ -207,6 +207,30 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           ) : (
             <div className="text-sm text-white persis-prose font-medium min-w-0 overflow-hidden">
               {renderFormattedContent(message.content)}
+              {message.imageUrl && (
+                <div className="mt-3 space-y-3">
+                  <div className="rounded-2xl overflow-hidden border-2 border-white/40 shadow-lg bg-black/30 max-w-sm sm:max-w-md">
+                    <img src={message.imageUrl} alt={message.imagePrompt || 'Generated AI Image'} className="w-full h-auto object-cover" />
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    <a
+                      href={message.imageUrl}
+                      download="persis-ai-generated-image.jpg"
+                      className="px-3 py-1.5 rounded-xl bg-white text-[#8a426f] text-xs font-bold shadow hover:bg-white/90 transition-colors flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download Image</span>
+                    </a>
+                    <button
+                      onClick={() => navigator.clipboard.writeText(message.imagePrompt || message.content)}
+                      className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold text-white transition-colors flex items-center gap-1.5"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy Prompt</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

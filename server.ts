@@ -288,6 +288,45 @@ async function startServer() {
     }
   });
 
+  // Image generation endpoint for local development (AI Studio preview)
+  app.post('/api/image/generate', async (req, res) => {
+    const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
+    try {
+      const { prompt, width = 1024, height = 1024 } = req.body;
+      if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+        return res.status(400).json({ error: 'Prompt is required' });
+      }
+
+      console.log(`[${requestId}] POST /api/image/generate (Picsum Seed) - Prompt: "${prompt.substring(0, 40)}..."`);
+      
+      const seed = encodeURIComponent(prompt.trim());
+      const targetUrl = `https://picsum.photos/seed/${seed}/${width}/${height}`;
+      
+      let imgResp = await fetch(targetUrl);
+      if (!imgResp.ok) {
+        const fallbackUrl = `https://picsum.photos/${width}/${height}`;
+        imgResp = await fetch(fallbackUrl);
+        if (!imgResp.ok) {
+          throw new Error(`Image service failed with status ${imgResp.status}`);
+        }
+      }
+
+      const buffer = await imgResp.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      const base64 = btoa(binary);
+      const imageUrl = `data:image/jpeg;base64,${base64}`;
+
+      res.json({ image: imageUrl, prompt: prompt.trim() });
+    } catch (error: any) {
+      console.error(`[${requestId}] Image Gen Error:`, error?.message || error);
+      res.status(500).json({ error: error.message || 'Failed to generate image' });
+    }
+  });
+
   // Streaming chat endpoint (SSE)
   app.post('/api/chat/stream', async (req, res) => {
     const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
