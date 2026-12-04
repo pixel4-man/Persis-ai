@@ -510,7 +510,7 @@ export default function App() {
   const showWelcome = !currentConversation || currentConversation.messages.length === 0;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-gradient-to-br from-[#E8B8C9] via-[#F4DCCB] to-[#E9B9A7] text-white">
+    <div className="flex h-[100dvh] h-screen w-[100vw] w-full overflow-hidden bg-gradient-to-br from-[#E8B8C9] via-[#F4DCCB] to-[#E9B9A7] text-white relative box-border" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {/* Sidebar */}
       <Sidebar
         isOpen={isSidebarOpen}
@@ -529,7 +529,7 @@ export default function App() {
       />
 
       {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <div className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0">
         <Header
           onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
           onNewChat={handleNewChat}
@@ -544,7 +544,7 @@ export default function App() {
           {showWelcome ? (
             <WelcomeScreen onSelectSuggestion={handleSendMessage} />
           ) : (
-            <div className="flex-1 max-w-4xl w-full mx-auto py-6 space-y-4 px-2 pb-36">
+            <div className="flex-1 max-w-4xl w-full mx-auto py-6 space-y-4 px-2 pb-16">
               <AnimeMascot variant="chat" />
               {currentConversation.messages.map((msg, index) => {
                 const isLatestAssistant =
@@ -582,7 +582,7 @@ export default function App() {
 
         {/* Floating Scroll to Bottom Button */}
         {showScrollBottom && !showWelcome && (
-          <div className="absolute bottom-28 right-6 z-20">
+          <div className="absolute bottom-24 right-6 z-20">
             <button
               onClick={() => {
                 isNearBottomRef.current = true;
@@ -598,7 +598,7 @@ export default function App() {
         )}
 
         {/* Model Selector & Fixed Input at Bottom */}
-        <div className="absolute bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-[#E9B9A7] via-[#E9B9A7]/95 to-transparent pt-3 pb-2">
+        <div className="shrink-0 z-30 bg-gradient-to-t from-[#E9B9A7] via-[#E9B9A7]/95 to-transparent pt-2 pb-3 px-2 shadow-inner">
           <ModelSelector
             selectedModelId={selectedModelId}
             onSelectModel={setSelectedModelId}
