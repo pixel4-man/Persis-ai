@@ -316,8 +316,6 @@ async function startServer() {
         },
         body: JSON.stringify({
           prompt: prompt.trim(),
-          width: Number(width) || 1024,
-          height: Number(height) || 1024,
         }),
       });
 

@@ -169,8 +169,6 @@ export default {
           "@cf/black-forest-labs/flux-1-schnell",
           {
             prompt: trimmedPrompt,
-            width: Number(width) || 1024,
-            height: Number(height) || 1024,
           }
         );
 
