@@ -147,10 +147,14 @@ export default {
       return Response.json({ status: 'healthy', timestamp: Date.now() }, { headers: corsHeaders });
     }
 
-    // Official Cloudflare Workers AI FLUX.1 [schnell] Image Generation Endpoint with Robust Pollinations Fallback
+    // Official Cloudflare Workers AI FLUX.1 [schnell] Image Generation Endpoint (Strict Single Provider)
     if (path === '/api/image/generate' && request.method === 'POST') {
       const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
       try {
+        if (!env.AI) {
+          return Response.json({ error: 'Cloudflare Workers AI binding (env.AI) is not configured in wrangler.toml.' }, { status: 500, headers: corsHeaders });
+        }
+
         const body = await request.json() as any;
         const { prompt, width = 1024, height = 1024 } = body;
 
@@ -159,71 +163,37 @@ export default {
         }
 
         const trimmedPrompt = prompt.trim();
-        console.log(`[${requestId}] [Flux Diagnostic] Request ID: ${requestId}, Model: @cf/black-forest-labs/flux-1-schnell, Prompt: "${trimmedPrompt}"`);
+        console.log(`[${requestId}] [Flux AI] Request ID: ${requestId}, Model: @cf/black-forest-labs/flux-1-schnell, Prompt: "${trimmedPrompt}"`);
+
+        const aiResponse = await env.AI.run(
+          "@cf/black-forest-labs/flux-1-schnell",
+          {
+            prompt: trimmedPrompt,
+            width: Number(width) || 1024,
+            height: Number(height) || 1024,
+          }
+        );
 
         let base64Image = '';
-        let usedFallback = false;
-
-        try {
-          if (!env.AI) {
-            throw new Error('Cloudflare Workers AI binding (env.AI) is not configured.');
+        if (aiResponse && typeof aiResponse === 'object' && (aiResponse as any).image) {
+          base64Image = (aiResponse as any).image;
+        } else if (aiResponse instanceof ArrayBuffer || aiResponse instanceof Uint8Array) {
+          const bytes = aiResponse instanceof Uint8Array ? aiResponse : new Uint8Array(aiResponse);
+          let binary = '';
+          for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
           }
-          const aiResponse = await env.AI.run(
-            "@cf/black-forest-labs/flux-1-schnell",
-            {
-              prompt: trimmedPrompt,
-              width: Number(width) || 1024,
-              height: Number(height) || 1024,
-            }
-          );
-
-          if (aiResponse && typeof aiResponse === 'object' && (aiResponse as any).image) {
-            base64Image = (aiResponse as any).image;
-          } else if (aiResponse instanceof ArrayBuffer || aiResponse instanceof Uint8Array) {
-            const bytes = aiResponse instanceof Uint8Array ? aiResponse : new Uint8Array(aiResponse);
-            let binary = '';
-            for (let i = 0; i < bytes.byteLength; i++) {
-              binary += String.fromCharCode(bytes[i]);
-            }
-            base64Image = btoa(binary);
-          } else if (aiResponse instanceof Response) {
-            const buf = await aiResponse.arrayBuffer();
-            const bytes = new Uint8Array(buf);
-            let binary = '';
-            for (let i = 0; i < bytes.byteLength; i++) {
-              binary += String.fromCharCode(bytes[i]);
-            }
-            base64Image = btoa(binary);
-          } else {
-            throw new Error('Unexpected response format from Cloudflare Workers AI.');
-          }
-        } catch (fluxErr: any) {
-          console.warn(`[${requestId}] [Flux Fallback] Workers AI error or 503 (${fluxErr?.message}), falling back to Pollinations AI...`);
-          usedFallback = true;
-          const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(trimmedPrompt)}?width=${width}&height=${height}&nologo=true&private=true&enhance=true`;
-          
-          let polyResp: Response | null = null;
-          for (let attempt = 1; attempt <= 3; attempt++) {
-            try {
-              polyResp = await fetch(pollinationsUrl);
-              if (polyResp.ok) break;
-              await new Promise(r => setTimeout(r, 800 * attempt));
-            } catch {
-              await new Promise(r => setTimeout(r, 800 * attempt));
-            }
-          }
-
-          if (!polyResp || !polyResp.ok) {
-            throw new Error(`Image generation service failed with status ${polyResp?.status || 503} (Workers AI error: ${fluxErr?.message || '503'})`);
-          }
-
-          const buf = await polyResp.arrayBuffer();
+          base64Image = btoa(binary);
+        } else if (aiResponse instanceof Response) {
+          const buf = await aiResponse.arrayBuffer();
           const bytes = new Uint8Array(buf);
           let binary = '';
           for (let i = 0; i < bytes.byteLength; i++) {
             binary += String.fromCharCode(bytes[i]);
           }
           base64Image = btoa(binary);
+        } else {
+          throw new Error('Unexpected response format from Cloudflare Workers AI FLUX model.');
         }
 
         const imageSize = base64Image.length;
@@ -233,7 +203,7 @@ export default {
           hash |= 0;
         }
 
-        console.log(`[${requestId}] [Image Gen] Success (fallback: ${usedFallback}). Size: ${imageSize} chars`);
+        console.log(`[${requestId}] [Flux AI] Success. Image size: ${imageSize} chars, Hash: ${hash}`);
 
         const imageUrl = `data:image/jpeg;base64,${base64Image}`;
         return Response.json({ 
@@ -245,7 +215,7 @@ export default {
         }, { headers: corsHeaders });
       } catch (err: any) {
         console.error(`[${requestId}] Image Gen Error:`, err?.message || err);
-        return Response.json({ error: err?.message || 'Failed to generate image' }, { status: 500, headers: corsHeaders });
+        return Response.json({ error: err?.message || 'Image generation failed' }, { status: 500, headers: corsHeaders });
       }
     }
 

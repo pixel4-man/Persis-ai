@@ -288,7 +288,7 @@ async function startServer() {
     }
   });
 
-  // Image generation endpoint for local development (AI Studio preview) with retry & backoff
+  // Image generation endpoint using Cloudflare Workers AI FLUX.1 [schnell] REST API or configuration error
   app.post('/api/image/generate', async (req, res) => {
     const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
     try {
@@ -297,37 +297,42 @@ async function startServer() {
         return res.status(400).json({ error: 'Prompt is required' });
       }
 
-      console.log(`[${requestId}] POST /api/image/generate (Pollinations AI) - Prompt: "${prompt.substring(0, 40)}..."`);
+      const cfToken = process.env.CLOUDFLARE_API_TOKEN || '';
+      const cfAccountId = process.env.CF_ACCOUNT_ID || '';
+
+      if (!cfToken || !cfAccountId) {
+        return res.status(500).json({ 
+          error: 'Cloudflare Workers AI (env.AI) is not configured in local development. Please deploy to Cloudflare Workers or configure CLOUDFLARE_API_TOKEN and CF_ACCOUNT_ID in environment variables.' 
+        });
+      }
+
+      console.log(`[${requestId}] POST /api/image/generate (Cloudflare Workers AI FLUX) - Prompt: "${prompt.substring(0, 40)}..."`);
       
-      const targetUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${width}&height=${height}&nologo=true&private=true&enhance=true`;
-      
-      let imgResp: Response | null = null;
-      let lastErr: any = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          imgResp = await fetch(targetUrl);
-          if (imgResp.ok) break;
-          lastErr = new Error(`Image generation service failed with status ${imgResp.status}`);
-          await new Promise(r => setTimeout(r, 1000 * attempt));
-        } catch (e: any) {
-          lastErr = e;
-          await new Promise(r => setTimeout(r, 1000 * attempt));
-        }
+      const cfResp = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${cfToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: prompt.trim(),
+          width: Number(width) || 1024,
+          height: Number(height) || 1024,
+        }),
+      });
+
+      if (!cfResp.ok) {
+        const errText = await cfResp.text();
+        throw new Error(`Cloudflare AI API error (${cfResp.status}): ${errText}`);
       }
 
-      if (!imgResp || !imgResp.ok) {
-        throw lastErr || new Error('Image generation service failed with status 503');
+      const data = await cfResp.json() as any;
+      const base64Image = data.result?.image;
+      if (!base64Image) {
+        throw new Error('Unexpected or empty response from Cloudflare AI API');
       }
 
-      const buffer = await imgResp.arrayBuffer();
-      const bytes = new Uint8Array(buffer);
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const base64 = btoa(binary);
-      const imageUrl = `data:image/jpeg;base64,${base64}`;
-
+      const imageUrl = `data:image/jpeg;base64,${base64Image}`;
       res.json({ image: imageUrl, prompt: prompt.trim(), requestId });
     } catch (error: any) {
       console.error(`[${requestId}] Image Gen Error:`, error?.message || error);
