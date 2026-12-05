@@ -301,9 +301,30 @@ async function startServer() {
       const cfAccountId = process.env.CF_ACCOUNT_ID || '';
 
       if (!cfToken || !cfAccountId) {
-        return res.status(500).json({ 
-          error: 'Cloudflare Workers AI (env.AI) is not configured in local development. Please deploy to Cloudflare Workers or configure CLOUDFLARE_API_TOKEN and CF_ACCOUNT_ID in environment variables.' 
-        });
+        console.log(`[${requestId}] Local preview: Cloudflare AI credentials not set, using Pollinations AI for local preview.`);
+        const targetUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${width}&height=${height}&nologo=true`;
+        let polyResp: Response | null = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            polyResp = await fetch(targetUrl);
+            if (polyResp.ok) break;
+            await new Promise(r => setTimeout(r, 800 * attempt));
+          } catch {
+            await new Promise(r => setTimeout(r, 800 * attempt));
+          }
+        }
+        if (!polyResp || !polyResp.ok) {
+          throw new Error(`Image generation service failed with status ${polyResp?.status || 503}`);
+        }
+        const buffer = await polyResp.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const base64 = btoa(binary);
+        const imageUrl = `data:image/jpeg;base64,${base64}`;
+        return res.json({ image: imageUrl, prompt: prompt.trim(), requestId });
       }
 
       console.log(`[${requestId}] POST /api/image/generate (Cloudflare Workers AI FLUX) - Prompt: "${prompt.substring(0, 40)}..."`);

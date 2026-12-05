@@ -507,6 +507,8 @@ export default function App() {
     await handleSendMessage(newContent, trimmedMsgs);
   };
 
+  const [prefilledPrompt, setPrefilledPrompt] = useState<string>('');
+
   const showWelcome = !currentConversation || currentConversation.messages.length === 0;
 
   return (
@@ -542,7 +544,7 @@ export default function App() {
           className="flex-1 overflow-y-auto min-h-0 flex flex-col relative focus:outline-none"
         >
           {showWelcome ? (
-            <WelcomeScreen onSelectSuggestion={handleSendMessage} />
+            <WelcomeScreen onSelectSuggestion={(prompt) => setPrefilledPrompt(prompt)} />
           ) : (
             <div className="flex-1 max-w-4xl w-full mx-auto py-6 space-y-4 px-2 pb-16">
               <AnimeMascot variant="chat" />
@@ -607,6 +609,9 @@ export default function App() {
             onSend={handleSendMessage}
             onStop={handleStopGeneration}
             isLoading={isLoading}
+            prefilledPrompt={prefilledPrompt}
+            selectedModelId={selectedModelId}
+            onSelectModel={setSelectedModelId}
           />
         </div>
       </div>
