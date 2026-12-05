@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Conversation } from '../types';
-import { Logo } from './Logo';
-import { Plus, MessageSquare, Trash2, Edit2, Check, X, Settings, PanelLeftClose, LogOut, LogIn } from 'lucide-react';
+import { Plus, Settings, PanelLeftClose, Search, FolderKanban, Code, Layers, Link as LinkIcon, Mic, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { User } from 'firebase/auth';
 
 interface SidebarProps {
@@ -35,27 +34,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSignIn,
   onSignOut,
 }) => {
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showAllRecents, setShowAllRecents] = useState(false);
 
-  const startEditing = (conv: Conversation, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setEditingId(conv.id);
-    setEditTitle(conv.title);
-  };
+  const filteredConversations = conversations.filter((c) =>
+    c.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
-  const saveEdit = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (editTitle.trim()) {
-      onRenameConversation(id, editTitle.trim());
-    }
-    setEditingId(null);
-  };
+  const visibleConversations = showAllRecents
+    ? filteredConversations
+    : filteredConversations.slice(0, 7);
 
-  const cancelEdit = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setEditingId(null);
-  };
+  const hasMore = filteredConversations.length > 7;
 
   return (
     <>
@@ -63,177 +53,173 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpen && (
         <div
           onClick={onToggle}
-          className="fixed inset-0 bg-[#C48CB3]/40 z-40 md:hidden backdrop-blur-sm transition-opacity"
+          className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-sm transition-opacity"
         />
       )}
 
-      {/* Sidebar Container */}
+      {/* Sidebar Container - Exact Claude Mobile Sidebar Replication */}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-72 bg-[#E8B8C9]/95 backdrop-blur-xl border-r border-white/40 transition-transform duration-300 transform text-white ${
+        className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-72 bg-[#111111] border-r border-zinc-800 shadow-2xl transition-transform duration-300 transform text-zinc-100 ${
           isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0 md:w-0 md:overflow-hidden'
         }`}
       >
-        {/* Sidebar Header */}
-        <div className="flex items-center justify-between p-4 border-b border-white/30">
-          <Logo size="sm" />
-          <div className="flex items-center gap-1">
-            <button
-              onClick={onToggle}
-              className="md:hidden p-2 rounded-xl text-white hover:bg-white/20 transition-colors"
-              title="Close Sidebar"
-            >
-              <PanelLeftClose className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* New Chat Button */}
-        <div className="p-3">
+        {/* Top Header: Persis AI Serif Branding */}
+        <div className="flex items-center justify-between px-5 pt-5 pb-4 shrink-0">
+          <h1 className="font-serif text-2xl font-normal tracking-tight text-white">Persis AI</h1>
           <button
-            onClick={onNewChat}
-            className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-white to-[#F2D5DE] text-[#C48CB3] font-bold text-sm shadow-lg hover:opacity-95 hover:scale-[1.02] transition-all cursor-pointer"
+            onClick={onToggle}
+            className="md:hidden p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+            title="Close Sidebar"
           >
-            <Plus className="w-4 h-4 text-[#C48CB3]" />
-            <span>New Chat</span>
+            <PanelLeftClose className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Conversations List */}
-        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-          {conversations.length === 0 ? (
-            <div className="text-center py-8 text-xs text-white/80 font-medium">
-              No recent conversations
-            </div>
-          ) : (
-            conversations.map((conv) => {
-              const isActive = conv.id === currentConversationId;
-              const isEditing = conv.id === editingId;
-
-              return (
-                <div
-                  key={conv.id}
-                  onClick={() => onSelectConversation(conv.id)}
-                  className={`group relative flex items-center justify-between px-3 py-3 rounded-2xl text-sm transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-white/30 text-white border border-white/50 shadow-md font-semibold'
-                      : 'text-white/90 hover:bg-white/20 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 overflow-hidden flex-1 pr-2">
-                    <MessageSquare className="w-4 h-4 shrink-0 text-white" />
-                    {isEditing ? (
-                      <input
-                        type="text"
-                        value={editTitle}
-                        onChange={(e) => setEditTitle(e.target.value)}
-                        onClick={(e) => e.stopPropagation()}
-                        className="bg-white/30 text-white px-2 py-0.5 rounded text-xs w-full focus:outline-none border border-white/50"
-                        autoFocus
-                      />
-                    ) : (
-                      <span className="truncate">{conv.title}</span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                    {isEditing ? (
-                      <>
-                        <button
-                          onClick={(e) => saveEdit(conv.id, e)}
-                          className="p-1 text-white hover:bg-white/20 rounded"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={cancelEdit}
-                          className="p-1 text-white hover:bg-white/20 rounded"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          onClick={(e) => startEditing(conv, e)}
-                          className="p-1 hover:text-white text-white/80 transition-colors"
-                          title="Rename chat"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteConversation(conv.id);
-                          }}
-                          className="p-1 hover:text-white text-white/80 transition-colors"
-                          title="Delete chat"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Sidebar Footer */}
-        <div className="p-3 border-t border-white/30 space-y-2">
-          {/* User Profile / Auth */}
-          {user ? (
-            <div className="flex items-center justify-between p-2 rounded-2xl bg-white/20 border border-white/30 mb-2">
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                {user.photoURL ? (
-                  <img src={user.photoURL} alt="User" className="w-8 h-8 rounded-full border border-white shrink-0 object-cover" />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-white/40 flex items-center justify-center font-bold text-xs shrink-0">
-                    {user.displayName?.[0] || 'U'}
-                  </div>
-                )}
-                <div className="flex flex-col overflow-hidden">
-                  <span className="text-xs font-bold truncate text-white">{user.displayName || 'User'}</span>
-                  <span className="text-[10px] truncate text-white/80">{user.email}</span>
-                </div>
-              </div>
+        {/* Scrollable Content Area */}
+        <div className="flex-1 overflow-y-auto px-4 py-2 space-y-6">
+          {/* Main Navigation */}
+          <div className="space-y-1">
+            {[
+              { label: 'Projects', icon: <FolderKanban className="w-5 h-5 text-zinc-300" />, action: onNewChat },
+              { label: 'Code', icon: <Code className="w-5 h-5 text-zinc-300" />, action: onNewChat },
+              { label: 'Artifacts', icon: <Layers className="w-5 h-5 text-zinc-300" />, action: onNewChat },
+            ].map((item, idx) => (
               <button
-                onClick={onSignOut}
-                className="p-2 rounded-xl text-white hover:bg-white/20 transition-colors shrink-0"
-                title="Sign Out"
+                key={idx}
+                onClick={item.action}
+                className="w-full flex items-center gap-3.5 px-3 py-3 rounded-xl text-sm font-bold text-zinc-100 hover:bg-zinc-800/80 transition-colors cursor-pointer text-left"
               >
-                <LogOut className="w-4 h-4" />
+                {item.icon}
+                <span>{item.label}</span>
               </button>
-            </div>
-          ) : (
-            <button
-              onClick={onSignIn}
-              className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl bg-white text-[#C48CB3] font-bold text-xs shadow-md hover:bg-white/90 transition-all cursor-pointer mb-2"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Sign in with Google</span>
-            </button>
-          )}
-
-          <div className="flex items-center justify-between">
-            <button
-              onClick={onOpenSettings}
-              className="flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-semibold text-white hover:bg-white/20 transition-colors w-full"
-            >
-              <Settings className="w-4 h-4 text-white" />
-              <span>Settings & Preferences</span>
-            </button>
+            ))}
           </div>
 
-          {conversations.length > 0 && (
+          {/* Recents */}
+          <div className="space-y-1">
+            <div className="px-3 py-1.5 text-sm font-bold text-zinc-200">
+              Recents
+            </div>
+
+            {searchQuery && (
+              <div className="px-3 pb-2">
+                <input
+                  type="text"
+                  placeholder="Filter recents..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none"
+                  autoFocus
+                />
+              </div>
+            )}
+
+            {filteredConversations.length === 0 ? (
+              <div className="px-3 py-3 text-xs text-zinc-500 font-medium">
+                No recent conversations
+              </div>
+            ) : (
+              <>
+                {visibleConversations.map((conv) => {
+                  const isActive = conv.id === currentConversationId;
+                  return (
+                    <div
+                      key={conv.id}
+                      onClick={() => onSelectConversation(conv.id)}
+                      className={`group relative flex items-center justify-between px-3.5 py-3 rounded-2xl text-sm transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-zinc-700/80 text-white font-bold shadow-sm'
+                          : 'text-zinc-300 hover:bg-zinc-800/60 hover:text-white font-normal'
+                      }`}
+                    >
+                      <span className="truncate pr-2">{conv.title}</span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteConversation(conv.id);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-1 text-zinc-400 hover:text-red-400 transition-opacity"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {hasMore && (
+                  <button
+                    onClick={() => setShowAllRecents(!showAllRecents)}
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm font-bold text-zinc-300 hover:text-white hover:bg-zinc-800/60 rounded-xl transition-colors cursor-pointer mt-1"
+                  >
+                    <span>{showAllRecents ? 'Show Less' : 'More'}</span>
+                    {showAllRecents ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* More Section */}
+          <div className="space-y-1 pt-2">
+            <div className="px-3 py-1 text-sm font-bold text-zinc-200">
+              More
+            </div>
             <button
-              onClick={onClearAll}
-              className="flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-semibold text-white/90 hover:text-white hover:bg-rose-500/20 transition-colors w-full"
+              onClick={onNewChat}
+              className="w-full flex items-center gap-3.5 px-3 py-3 rounded-xl text-sm font-bold text-zinc-100 hover:bg-zinc-800/80 transition-colors cursor-pointer text-left"
             >
-              <Trash2 className="w-4 h-4" />
-              <span>Clear All Conversations</span>
+              <LinkIcon className="w-5 h-5 text-zinc-300" />
+              <span>Connectors</span>
             </button>
-          )}
+          </div>
+        </div>
+
+        {/* Fixed Bottom Toolbar (Settings icon, Search field, New Chat icon, Voice icon) */}
+        <div className="px-3 py-3 border-t border-zinc-800 shrink-0 bg-[#111111]" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
+          <div className="flex items-center gap-2">
+            {/* Settings Icon */}
+            <button
+              onClick={onOpenSettings}
+              className="p-2.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+              title="Settings"
+            >
+              <Settings className="w-5 h-5" />
+            </button>
+
+            {/* Wide Rounded Search Field */}
+            <div className="flex-1 relative flex items-center">
+              <Search className="absolute left-3.5 w-4 h-4 text-zinc-400" />
+              <input
+                type="text"
+                placeholder="Search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-full pl-10 pr-3.5 py-2.5 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-zinc-600 transition-all font-medium"
+              />
+            </div>
+
+            {/* White Circular New Chat Button */}
+            <button
+              onClick={onNewChat}
+              className="flex items-center justify-center w-10 h-10 rounded-full bg-white text-black hover:bg-zinc-200 transition-all shadow-md cursor-pointer shrink-0"
+              title="New Chat"
+            >
+              <Plus className="w-5 h-5 stroke-[2.5]" />
+            </button>
+
+            {/* Circular Voice Button */}
+            <button
+              onClick={() => {
+                if (!user) onSignIn();
+                else alert('Voice assistant listening mode ready.');
+              }}
+              className="flex items-center justify-center w-10 h-10 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-all cursor-pointer shrink-0"
+              title="Voice Assistant"
+            >
+              <Mic className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </aside>
     </>
